@@ -243,6 +243,43 @@ class Document(models.Model):
             ]
         )
 
+    def _action_update_access(self, access_internal, access_via_link, is_access_via_link_hidden):
+        """Drop the ONLYOFFICE link and internal roles of a folder's children whose right in Odoo the folder changes.
+
+        A custom role stands on a right of Odoo: custom filter on edit, the others on view. Odoo gives the new access of
+        a folder to its children, without the ORM, and skips the ones that already have it or that the user may not
+        edit. A child whose right changed loses its custom role, which no longer fits that right; a child Odoo left
+        keeps it. Odoo 18 does not say which children it changed: their rights are compared before and after.
+        """
+        onlyoffice_fields = {
+            field: onlyoffice_field
+            for field, onlyoffice_field, value in (
+                ("access_internal", "internal_users", access_internal),
+                ("access_via_link", "link_access", access_via_link),
+            )
+            if value is not None
+        }
+        accesses = self.env["onlyoffice.odoo.documents.access"].sudo()
+        if onlyoffice_fields:
+            # The roles of the shared documents themselves are set with the new access (action_update_access_rights).
+            inside = self.sudo().with_context(active_test=False).search([("id", "child_of", self.ids)]) - self
+            accesses = accesses.search([("document_id", "in", inside.ids)]).filtered(
+                lambda access: any(onlyoffice_role(access[field]) for field in onlyoffice_fields.values())
+            )
+        rights_before = {
+            access.id: {field: access.document_id[field] for field in onlyoffice_fields} for access in accesses
+        }
+
+        result = super()._action_update_access(access_internal, access_via_link, is_access_via_link_hidden)
+
+        for field, onlyoffice_field in onlyoffice_fields.items():
+            accesses.filtered(
+                lambda access, field=field, onlyoffice_field=onlyoffice_field: onlyoffice_role(access[onlyoffice_field])
+                and access.document_id[field] != rights_before[access.id][field]
+            ).write({onlyoffice_field: False})
+
+        return result
+
     def _ensure_onlyoffice_spreadsheet_metadata(self):
         """Recover metadata from the hidden `_OdooMetadata` sheet, once per document.
 
