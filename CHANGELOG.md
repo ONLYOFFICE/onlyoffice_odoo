@@ -6,6 +6,7 @@
 
 - form gallery: load the templates from the new ONLYOFFICE templates API
 - form gallery: show only the templates of the chosen category
+- form gallery: name the languages and open in the language of the user
 
 ## 4.4.0
 
