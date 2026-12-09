@@ -74,6 +74,8 @@ export class FormGallery extends Component {
       const response = await this.rpc("/onlyoffice/oforms/locales")
       if (response.data?.length) {
         this.state.locales = response.data
+        // The gallery opens in the language of the user when it has one
+        this.state.locale = response.data.find((locale) => locale.code === response.default) || this.state.locale
       }
     } catch (_error) {
       this.state.locales = [

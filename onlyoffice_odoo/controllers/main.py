@@ -591,18 +591,25 @@ class OnlyOfficeOFormsDocumentsController(http.Controller):
         )
         return lang[:1].name or code
 
+    def _get_default_locale(self, codes):
+        """The gallery locale of the user language: the same code (pt_BR -> pt-BR), else the same language
+        (de_DE -> de, ar_001 -> ar), else English."""
+        lang = request.env.user.lang or "en_US"
+        for code in (lang.replace("_", "-"), lang.split("_")[0]):
+            if code in codes:
+                return code
+        return "en"
+
     @http.route("/onlyoffice/oforms/locales", type="json", auth="user")
     def get_oform_locales(self):
         response = self._make_api_request("i18n/locales")
         locales = response if isinstance(response, list) else []
+        codes = [locale["code"] for locale in locales if locale.get("code")]
         # All languages, not only the installed ones: the gallery has its own.
         langs = request.env["res.lang"].with_context(active_test=False).search([])
         return {
-            "data": [
-                {"code": locale["code"], "name": self._get_locale_name(locale["code"], langs)}
-                for locale in locales
-                if locale.get("code")
-            ]
+            "data": [{"code": code, "name": self._get_locale_name(code, langs)} for code in codes],
+            "default": self._get_default_locale(codes),
         }
 
     @http.route("/onlyoffice/oforms/categories", type="json", auth="user")

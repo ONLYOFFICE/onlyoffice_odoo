@@ -98,9 +98,7 @@
             <Dropdown class="'w-100'" togglerClass="'btn btn-light'">
               <t t-set-slot="toggler">
                 <i class="me-1 fa fa-language" />
-                <span>
-                  Language
-                </span>
+                <span class="o_dropdown_title" title="Language" t-esc="state.locale.name" />
               </t>
               <t t-foreach="state.locales" t-as="locale" t-key="locale.code">
                 <DropdownItem onSelected="() => this.onLocaleChange(locale)">

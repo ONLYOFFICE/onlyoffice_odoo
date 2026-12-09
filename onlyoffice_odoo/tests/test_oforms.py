@@ -48,6 +48,25 @@ class TestOformsProxy(HttpCase):
             ],
         )
 
+    def test_default_locale_follows_the_user_language(self):
+        """The gallery opens in the locale of the user language, its region or only its language, else in English."""
+        api = [{"code": code} for code in ("en", "de", "pt-BR", "ar", "zh-CN")]
+        user = self.env["res.users"].search([("login", "=", "_oo_gallery")])
+        for lang, expected in (
+            ("en_US", "en"),
+            ("de_CH", "de"),  # no Swiss German forms: the German ones
+            ("pt_BR", "pt-BR"),
+            ("ar_001", "ar"),
+            ("zh_CN", "zh-CN"),
+            ("zh_TW", "en"),  # only simplified Chinese forms
+            ("nl_NL", "en"),
+        ):
+            with self.subTest(lang=lang):
+                self.env["res.lang"]._activate_lang(lang)
+                user.lang = lang
+                data, _get = self._call("/onlyoffice/oforms/locales", api)
+                self.assertEqual(data["result"]["default"], expected)
+
     def test_categories_keep_only_categories_with_forms(self):
         """Categories are listed by purpose, without their subcategories, and only when they hold forms of the type."""
 
