@@ -1,5 +1,12 @@
 # Change Log
 
+## Unreleased
+
+## Fixed
+
+- form gallery: load the templates from the new ONLYOFFICE templates API
+- form gallery: show only the templates of the chosen category
+
 ## 4.4.0
 
 ## Added
