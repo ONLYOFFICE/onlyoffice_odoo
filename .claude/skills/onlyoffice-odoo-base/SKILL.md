@@ -73,9 +73,9 @@ response that is not JSON becomes a `UserError` "Failed to connect to Forms API"
 Personal) and forms are filtered by the category `documentId` (numeric ids differ per locale). The API only imitates
 Strapi: it applies only the filters DocSpace sends (`OformsFilter` in DocSpace-client) and silently ignores others,
 `fields[]` included. A category is filtered only as `filters[subcategories][parent_categories][documentId][$in][0]`;
-every category has one subcategory, a copy of itself, which carries the form count. Check a new filter against the
-live API, not only with mocks. Consumed by the `FormGallery` component and,
-through its `onDownload` callback, by `onlyoffice_odoo_documents` and `onlyoffice_odoo_templates`.
+every category has one subcategory, a copy of itself, which carries the form count. Check a new filter against the live
+API, not only with mocks. Consumed by the `FormGallery` component and, through its `onDownload` callback, by
+`onlyoffice_odoo_documents` and `onlyoffice_odoo_templates`.
 
 ### `models/`
 
