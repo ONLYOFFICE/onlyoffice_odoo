@@ -30,9 +30,13 @@ class TestOformsProxy(HttpCase):
             response = self.url_open(route, data=json.dumps(body), headers={"Content-Type": "application/json"})
         return response.json(), get
 
-    def test_categories_keep_only_subcategories_with_forms(self):
-        def subcategory(document_id, name, count):
-            return {"id": 1, "documentId": document_id, "name": name, "oforms": {"count": count}}
+    def test_categories_keep_only_categories_with_forms(self):
+        """Categories are listed by purpose, without their subcategories, and only when they hold forms of the type."""
+
+        def category(document_id, name, count):
+            # As the API answers: the forms are counted on the only subcategory, a copy of the category.
+            subcategory = {"id": document_id, "documentId": document_id, "name": name, "oforms": {"count": count}}
+            return {"id": document_id, "documentId": document_id, "name": name, "subcategories": [subcategory]}
 
         api = {
             "data": [
@@ -40,15 +44,12 @@ class TestOformsProxy(HttpCase):
                     "key": "business",
                     "name": "Geschäftlich",
                     "parent_categories": [
-                        {
-                            "documentId": "c1",
-                            "name": "Integrations",
-                            "subcategories": [subcategory("s1", "Odoo", 24), subcategory("s2", "Empty", 0)],
-                        },
-                        {"documentId": "c2", "name": "Empty group", "subcategories": [subcategory("s3", "Empty", 0)]},
+                        category("contracts-legal", "Verträge & Recht", 24),
+                        category("real-estate", "Immobilien", 0),
+                        {"documentId": "finance", "name": "Finanzen", "subcategories": []},
                     ],
                 },
-                {"key": "personal", "name": "Privat", "parent_categories": []},
+                {"key": "personal", "name": "Privat", "parent_categories": [category("leisure", "Freizeit", 0)]},
             ]
         }
         data, get = self._call("/onlyoffice/oforms/categories", api, ext="docx", locale="de")
@@ -58,9 +59,7 @@ class TestOformsProxy(HttpCase):
                 {
                     "key": "business",
                     "name": "Geschäftlich",
-                    "categories": [
-                        {"id": "c1", "name": "Integrations", "subcategories": [{"id": "s1", "name": "Odoo"}]}
-                    ],
+                    "categories": [{"id": "contracts-legal", "name": "Verträge & Recht"}],
                 }
             ],
         )

@@ -597,7 +597,7 @@ class OnlyOfficeOFormsDocumentsController(http.Controller):
 
     @http.route("/onlyoffice/oforms/categories", type="json", auth="user")
     def get_categories(self, ext="pdf", locale="en"):
-        """Category tree: purposes (Business / Personal) -> categories -> subcategories with forms of this type."""
+        """Purposes (Business / Personal) and their categories that hold forms of this type."""
         subcategories = "populate[parent_categories][populate][subcategories]"
         params = {
             "fields[0]": "name",
@@ -614,20 +614,15 @@ class OnlyOfficeOFormsDocumentsController(http.Controller):
         for purpose in response.get("data", []):
             categories = []
             for category in purpose.get("parent_categories") or []:
-                # Category ids differ between locales, the documentId is shared.
-                subcategories = [
-                    {"id": subcategory["documentId"], "name": subcategory.get("name", "")}
+                # The API counts the forms only on subcategories. They are not listed: each category has one, a copy
+                # of itself, and forms are filtered by category.
+                count = sum(
+                    (subcategory.get("oforms") or {}).get("count") or 0
                     for subcategory in category.get("subcategories") or []
-                    if (subcategory.get("oforms") or {}).get("count")
-                ]
-                if subcategories:
-                    categories.append(
-                        {
-                            "id": category["documentId"],
-                            "name": category.get("name", ""),
-                            "subcategories": subcategories,
-                        }
-                    )
+                )
+                if count:
+                    # Category ids differ between locales, the documentId is shared.
+                    categories.append({"id": category["documentId"], "name": category.get("name", "")})
             if categories:
                 purposes.append({"key": purpose.get("key"), "name": purpose.get("name", ""), "categories": categories})
 

@@ -38,19 +38,14 @@
                   <t t-esc="purpose.name" />
                 </span>
                 <t t-foreach="purpose.categories" t-as="category" t-key="category.id">
-                  <Dropdown>
-                    <t t-set-slot="toggler">
-                      <t t-esc="category.name" />
-                    </t>
-                    <t t-foreach="category.subcategories" t-as="subcategory" t-key="subcategory.id">
-                      <div
-                        class="dropdown-item o_menu_item"
-                        t-on-click="() => this.onFilterSelect({ name: subcategory.name, category: category.id })"
-                      >
-                        <span t-esc="subcategory.name" />
-                      </div>
-                    </t>
-                  </Dropdown>
+                  <span
+                    class="dropdown-item o_menu_item ps-4"
+                    t-on-click="() => this.onFilterSelect({ name: category.name, category: category.id })"
+                    tabindex="0"
+                    aria-checked="false"
+                  >
+                    <t t-esc="category.name" />
+                  </span>
                 </t>
               </t>
             </Dropdown>
