@@ -581,17 +581,27 @@ class OnlyOfficeOFormsDocumentsController(http.Controller):
             _logger.error("API request failed to %s: %s", url, e)
             raise UserError(f"Failed to connect to Forms API: {str(e)}") from e
 
+    def _get_locale_name(self, code, langs):
+        """The name of a gallery locale from the Odoo languages: "pt-BR" is pt_BR, "de" is the language with the ISO
+        code "de" (de_DE), else the first language of the code ("xx" -> "xx_YY"). The API sends only the codes."""
+        lang = (
+            langs.filtered(lambda lang: lang.code == code.replace("-", "_"))
+            or langs.filtered(lambda lang: lang.iso_code == code)
+            or langs.filtered(lambda lang: lang.code.startswith(f"{code}_"))
+        )
+        return lang[:1].name or code
+
     @http.route("/onlyoffice/oforms/locales", type="json", auth="user")
     def get_oform_locales(self):
         response = self._make_api_request("i18n/locales")
         locales = response if isinstance(response, list) else []
+        # All languages, not only the installed ones: the gallery has its own.
+        langs = request.env["res.lang"].with_context(active_test=False).search([])
         return {
             "data": [
-                {
-                    "code": locale.get("code"),
-                    "name": locale.get("name", locale.get("code")),
-                }
+                {"code": locale["code"], "name": self._get_locale_name(locale["code"], langs)}
                 for locale in locales
+                if locale.get("code")
             ]
         }
 

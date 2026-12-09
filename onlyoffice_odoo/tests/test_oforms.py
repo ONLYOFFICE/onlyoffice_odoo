@@ -30,6 +30,24 @@ class TestOformsProxy(HttpCase):
             response = self.url_open(route, data=json.dumps(body), headers={"Content-Type": "application/json"})
         return response.json(), get
 
+    def test_locales_take_their_names_from_the_odoo_languages(self):
+        """The API sends only locale codes: each one is named after its Odoo language, installed or not."""
+        api = [{"code": "en", "isDefault": True}, {"code": "de"}, {"code": "pt-BR"}, {"code": "ar"}, {"code": "xx"}, {}]
+        data, get = self._call("/onlyoffice/oforms/locales", api)
+        self.assertTrue(get.call_args.args[0].endswith("/i18n/locales"))
+        langs = self.env["res.lang"].with_context(active_test=False)
+        names = {code: langs.search([("code", "=", code)]).name for code in ("en_US", "de_DE", "pt_BR", "ar_001")}
+        self.assertEqual(
+            data["result"]["data"],
+            [
+                {"code": "en", "name": names["en_US"]},
+                {"code": "de", "name": names["de_DE"]},
+                {"code": "pt-BR", "name": names["pt_BR"]},
+                {"code": "ar", "name": names["ar_001"]},
+                {"code": "xx", "name": "xx"},  # no Odoo language: the code itself
+            ],
+        )
+
     def test_categories_keep_only_categories_with_forms(self):
         """Categories are listed by purpose, without their subcategories, and only when they hold forms of the type."""
 
