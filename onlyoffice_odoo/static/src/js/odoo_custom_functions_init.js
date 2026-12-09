@@ -39,12 +39,15 @@
       Asc.scope.odooJwtToken = jwtToken
       Asc.scope.odooServerUrl = window.location.origin
       Asc.scope.odooFilterValues = filterValues
+      // Odoo Spreadsheet shows the dates and times of a list in the time zone of the browser.
+      Asc.scope.odooTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || null
 
       connector.callCommand(() => {
         var documentId = Asc.scope.odooDocumentId
         var jwtToken = Asc.scope.odooJwtToken
         var serverUrl = Asc.scope.odooServerUrl
         var filterValues = Asc.scope.odooFilterValues || {}
+        var timeZone = Asc.scope.odooTimeZone || null
 
         // Batch queue: collects formulas and sends them in one HTTP request.
         // Each function must inline its own fetch logic (OnlyOffice requirement).
@@ -57,10 +60,10 @@
          * @param {number} listId ID of the list.
          * @param {number} index Position of the record in the list (1-based).
          * @param {string} fieldName Name of the field.
-         * @returns {string} The value from the list.
+         * @returns {any} The value from the list: a number, a date (serial number) or text.
          */
         async function ODOO_LIST(listId, index, fieldName) {
-          var escapedFieldName = String(fieldName).replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+          var escapedFieldName = String(fieldName).replace(/"/g, '""')
           var formula = "=ODOO_LIST(" + listId + "," + index + ',"' + escapedFieldName + '")'
           return new Promise(function (resolve) {
             _pendingFormulas.push({
@@ -83,6 +86,7 @@
                         return b.formula
                       }),
                       jwt_token: jwtToken,
+                      time_zone: timeZone,
                     },
                   }),
                 })
@@ -90,15 +94,26 @@
                     return r.json()
                   })
                   .then(function (data) {
-                    var v = data.result && data.result.values ? data.result.values : {}
+                    // An error becomes an error of the cell (#VALUE!), so ISERROR / IFERROR see it, as in Odoo.
+                    var result = data.result || {}
+                    var v = result.values || {}
+                    var errors = result.errors || {}
+                    var failure = result.error || (data.error && data.error.message)
                     for (var i = 0; i < batch.length; i++) {
-                      var val = v[batch[i].formula]
-                      batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      var formula = batch[i].formula
+                      var val = v[formula]
+                      if (failure) {
+                        batch[i].resolve(new Error(failure))
+                      } else if (errors[formula] !== undefined) {
+                        batch[i].resolve(new Error(errors[formula]))
+                      } else {
+                        batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      }
                     }
                   })
                   .catch(function (e) {
                     for (var i = 0; i < batch.length; i++) {
-                      batch[i].resolve("#ERROR: " + e.message)
+                      batch[i].resolve(new Error(e.message))
                     }
                   })
               }, 50)
@@ -114,7 +129,7 @@
          * @returns {string} The header value.
          */
         async function ODOO_LIST_HEADER(listId, fieldName) {
-          var escapedFieldName = String(fieldName).replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+          var escapedFieldName = String(fieldName).replace(/"/g, '""')
           var formula = "=ODOO_LIST_HEADER(" + listId + ',"' + escapedFieldName + '")'
           return new Promise(function (resolve) {
             _pendingFormulas.push({
@@ -137,6 +152,7 @@
                         return b.formula
                       }),
                       jwt_token: jwtToken,
+                      time_zone: timeZone,
                     },
                   }),
                 })
@@ -144,15 +160,26 @@
                     return r.json()
                   })
                   .then(function (data) {
-                    var v = data.result && data.result.values ? data.result.values : {}
+                    // An error becomes an error of the cell (#VALUE!), so ISERROR / IFERROR see it, as in Odoo.
+                    var result = data.result || {}
+                    var v = result.values || {}
+                    var errors = result.errors || {}
+                    var failure = result.error || (data.error && data.error.message)
                     for (var i = 0; i < batch.length; i++) {
-                      var val = v[batch[i].formula]
-                      batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      var formula = batch[i].formula
+                      var val = v[formula]
+                      if (failure) {
+                        batch[i].resolve(new Error(failure))
+                      } else if (errors[formula] !== undefined) {
+                        batch[i].resolve(new Error(errors[formula]))
+                      } else {
+                        batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      }
                     }
                   })
                   .catch(function (e) {
                     for (var i = 0; i < batch.length; i++) {
-                      batch[i].resolve("#ERROR: " + e.message)
+                      batch[i].resolve(new Error(e.message))
                     }
                   })
               }, 50)
@@ -185,7 +212,7 @@
          * @param {string} [domain_value_9] Ninth group-by value.
          * @param {string} [domain_field_10] Tenth group-by field name.
          * @param {string} [domain_value_10] Tenth group-by value.
-         * @returns {number} The aggregated pivot value.
+         * @returns {any} The aggregated pivot value.
          */
         async function ODOO_PIVOT(
           pivotId,
@@ -217,7 +244,7 @@
               break
             }
             var a = arguments[i]
-            parts.push(typeof a === "string" ? '"' + a.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"' : a)
+            parts.push(typeof a === "string" ? '"' + a.replace(/"/g, '""') + '"' : a)
           }
           var formula = "=ODOO_PIVOT(" + parts.join(",") + ")"
           return new Promise(function (resolve) {
@@ -241,6 +268,7 @@
                         return b.formula
                       }),
                       jwt_token: jwtToken,
+                      time_zone: timeZone,
                     },
                   }),
                 })
@@ -248,15 +276,26 @@
                     return r.json()
                   })
                   .then(function (data) {
-                    var v = data.result && data.result.values ? data.result.values : {}
+                    // An error becomes an error of the cell (#VALUE!), so ISERROR / IFERROR see it, as in Odoo.
+                    var result = data.result || {}
+                    var v = result.values || {}
+                    var errors = result.errors || {}
+                    var failure = result.error || (data.error && data.error.message)
                     for (var i = 0; i < batch.length; i++) {
-                      var val = v[batch[i].formula]
-                      batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      var formula = batch[i].formula
+                      var val = v[formula]
+                      if (failure) {
+                        batch[i].resolve(new Error(failure))
+                      } else if (errors[formula] !== undefined) {
+                        batch[i].resolve(new Error(errors[formula]))
+                      } else {
+                        batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      }
                     }
                   })
                   .catch(function (e) {
                     for (var i = 0; i < batch.length; i++) {
-                      batch[i].resolve("#ERROR: " + e.message)
+                      batch[i].resolve(new Error(e.message))
                     }
                   })
               }, 50)
@@ -288,7 +327,7 @@
          * @param {string} [domain_value_9] Ninth group-by value.
          * @param {string} [domain_field_10] Tenth group-by field name.
          * @param {string} [domain_value_10] Tenth group-by value.
-         * @returns {string} The header display value.
+         * @returns {any} The header: text, or a date or year as a number.
          */
         async function ODOO_PIVOT_HEADER(
           pivotId,
@@ -319,7 +358,7 @@
               break
             }
             var a = arguments[i]
-            parts.push(typeof a === "string" ? '"' + a.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"' : a)
+            parts.push(typeof a === "string" ? '"' + a.replace(/"/g, '""') + '"' : a)
           }
           var formula = "=ODOO_PIVOT_HEADER(" + parts.join(",") + ")"
           return new Promise(function (resolve) {
@@ -343,6 +382,7 @@
                         return b.formula
                       }),
                       jwt_token: jwtToken,
+                      time_zone: timeZone,
                     },
                   }),
                 })
@@ -350,15 +390,26 @@
                     return r.json()
                   })
                   .then(function (data) {
-                    var v = data.result && data.result.values ? data.result.values : {}
+                    // An error becomes an error of the cell (#VALUE!), so ISERROR / IFERROR see it, as in Odoo.
+                    var result = data.result || {}
+                    var v = result.values || {}
+                    var errors = result.errors || {}
+                    var failure = result.error || (data.error && data.error.message)
                     for (var i = 0; i < batch.length; i++) {
-                      var val = v[batch[i].formula]
-                      batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      var formula = batch[i].formula
+                      var val = v[formula]
+                      if (failure) {
+                        batch[i].resolve(new Error(failure))
+                      } else if (errors[formula] !== undefined) {
+                        batch[i].resolve(new Error(errors[formula]))
+                      } else {
+                        batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      }
                     }
                   })
                   .catch(function (e) {
                     for (var i = 0; i < batch.length; i++) {
-                      batch[i].resolve("#ERROR: " + e.message)
+                      batch[i].resolve(new Error(e.message))
                     }
                   })
               }, 50)
@@ -375,7 +426,7 @@
          * @returns {string} The element ID.
          */
         function ODOO_PIVOT_POSITION(pivotId, fieldName, position) {
-          return "#ERROR: ODOO_PIVOT_POSITION cannot be called from the spreadsheet"
+          throw new Error("ODOO_PIVOT_POSITION cannot be called from the spreadsheet")
         }
 
         /**
@@ -385,7 +436,7 @@
          * @param {number} [rowCount] Maximum number of data rows.
          * @param {number} [includeTotal] Include totals (1 or 0).
          * @param {number} [includeColumnTitles] Include column titles (1 or 0).
-         * @returns {string} The pivot table data.
+         * @returns {any} The pivot table data.
          */
         async function ODOO_PIVOT_TABLE(pivotId, rowCount, includeTotal, includeColumnTitles) {
           var parts = [pivotId]
@@ -420,6 +471,7 @@
                         return b.formula
                       }),
                       jwt_token: jwtToken,
+                      time_zone: timeZone,
                     },
                   }),
                 })
@@ -427,15 +479,26 @@
                     return r.json()
                   })
                   .then(function (data) {
-                    var v = data.result && data.result.values ? data.result.values : {}
+                    // An error becomes an error of the cell (#VALUE!), so ISERROR / IFERROR see it, as in Odoo.
+                    var result = data.result || {}
+                    var v = result.values || {}
+                    var errors = result.errors || {}
+                    var failure = result.error || (data.error && data.error.message)
                     for (var i = 0; i < batch.length; i++) {
-                      var val = v[batch[i].formula]
-                      batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      var formula = batch[i].formula
+                      var val = v[formula]
+                      if (failure) {
+                        batch[i].resolve(new Error(failure))
+                      } else if (errors[formula] !== undefined) {
+                        batch[i].resolve(new Error(errors[formula]))
+                      } else {
+                        batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      }
                     }
                   })
                   .catch(function (e) {
                     for (var i = 0; i < batch.length; i++) {
-                      batch[i].resolve("#ERROR: " + e.message)
+                      batch[i].resolve(new Error(e.message))
                     }
                   })
               }, 50)
@@ -454,7 +517,7 @@
           if (filterName in filterValues) {
             return filterValues[filterName]
           }
-          var escapedFilterName = String(filterName).replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+          var escapedFilterName = String(filterName).replace(/"/g, '""')
           var formula = '=ODOO_FILTER_VALUE("' + escapedFilterName + '")'
           return new Promise(function (resolve) {
             _pendingFormulas.push({
@@ -477,6 +540,7 @@
                         return b.formula
                       }),
                       jwt_token: jwtToken,
+                      time_zone: timeZone,
                     },
                   }),
                 })
@@ -484,15 +548,26 @@
                     return r.json()
                   })
                   .then(function (data) {
-                    var v = data.result && data.result.values ? data.result.values : {}
+                    // An error becomes an error of the cell (#VALUE!), so ISERROR / IFERROR see it, as in Odoo.
+                    var result = data.result || {}
+                    var v = result.values || {}
+                    var errors = result.errors || {}
+                    var failure = result.error || (data.error && data.error.message)
                     for (var i = 0; i < batch.length; i++) {
-                      var val = v[batch[i].formula]
-                      batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      var formula = batch[i].formula
+                      var val = v[formula]
+                      if (failure) {
+                        batch[i].resolve(new Error(failure))
+                      } else if (errors[formula] !== undefined) {
+                        batch[i].resolve(new Error(errors[formula]))
+                      } else {
+                        batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      }
                     }
                   })
                   .catch(function (e) {
                     for (var i = 0; i < batch.length; i++) {
-                      batch[i].resolve("#ERROR: " + e.message)
+                      batch[i].resolve(new Error(e.message))
                     }
                   })
               }, 50)
@@ -510,7 +585,7 @@
          */
         async function ODOO_CURRENCY_RATE(currencyFrom, currencyTo, date) {
           var escapeQuotes = function (s) {
-            return String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+            return String(s).replace(/"/g, '""')
           }
           var parts = ['"' + escapeQuotes(currencyFrom) + '"', '"' + escapeQuotes(currencyTo) + '"']
           if (date !== undefined && date !== null) {
@@ -538,6 +613,7 @@
                         return b.formula
                       }),
                       jwt_token: jwtToken,
+                      time_zone: timeZone,
                     },
                   }),
                 })
@@ -545,15 +621,26 @@
                     return r.json()
                   })
                   .then(function (data) {
-                    var v = data.result && data.result.values ? data.result.values : {}
+                    // An error becomes an error of the cell (#VALUE!), so ISERROR / IFERROR see it, as in Odoo.
+                    var result = data.result || {}
+                    var v = result.values || {}
+                    var errors = result.errors || {}
+                    var failure = result.error || (data.error && data.error.message)
                     for (var i = 0; i < batch.length; i++) {
-                      var val = v[batch[i].formula]
-                      batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      var formula = batch[i].formula
+                      var val = v[formula]
+                      if (failure) {
+                        batch[i].resolve(new Error(failure))
+                      } else if (errors[formula] !== undefined) {
+                        batch[i].resolve(new Error(errors[formula]))
+                      } else {
+                        batch[i].resolve(val !== undefined && val !== null ? val : "")
+                      }
                     }
                   })
                   .catch(function (e) {
                     for (var i = 0; i < batch.length; i++) {
-                      batch[i].resolve("#ERROR: " + e.message)
+                      batch[i].resolve(new Error(e.message))
                     }
                   })
               }, 50)
@@ -572,7 +659,8 @@
       })
 
       // Poll sheets: wait until no #BUSY! cells remain, then check for #NAME?.
-      // Returns "busy" / "name_error" / "ok".
+      // Returns "busy" / "name_error" / "ok". Only reads: the sheets are not activated (that would show a hidden
+      // sheet, such as _OdooMetadata, and change the file of a user who only opened it), hidden sheets are skipped.
       window._odooRetryCount = window._odooRetryCount || 0
       window._odooPollCount = window._odooPollCount || 0
 
@@ -588,15 +676,16 @@
         connector.callCommand(
           function () {
             var sheets = Api.GetSheets()
-            var activeSheet = Api.GetActiveSheet()
-            var activeName = activeSheet.GetName()
             var hasBusy = false
             var hasName = false
             for (var i = 0; i < sheets.length; i++) {
-              var sheetName = sheets[i].GetName()
-              sheets[i].SetActive()
+              if (!sheets[i].GetVisible()) {
+                continue
+              }
               var range = sheets[i].GetUsedRange()
-              var rangeAddr = range.GetAddress()
+              if (!range) {
+                continue
+              }
 
               if (!hasBusy) {
                 var busyMatch = range.Find({
@@ -631,13 +720,6 @@
                 }
               }
               if (hasBusy) {
-                break
-              }
-            }
-            // Restore original active sheet
-            for (var j = 0; j < sheets.length; j++) {
-              if (sheets[j].GetName() === activeName) {
-                sheets[j].SetActive()
                 break
               }
             }

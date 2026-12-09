@@ -4,11 +4,10 @@ import json
 import logging
 import os
 import re
+import secrets
 from mimetypes import guess_type
-from urllib.request import urlopen
+from urllib.parse import urlparse
 
-import markupsafe
-import requests
 from werkzeug.exceptions import Forbidden
 
 from odoo import http
@@ -18,7 +17,7 @@ from odoo.tools.json import scriptsafe
 from odoo.tools.translate import _
 
 from odoo.addons.documents.controllers.documents import ShareRoute
-from odoo.addons.onlyoffice_odoo.controllers.main import OnlyofficeConnector, onlyoffice_request
+from odoo.addons.onlyoffice_odoo.controllers.main import OnlyofficeConnector, onlyoffice_request, onlyoffice_urlopen
 from odoo.addons.onlyoffice_odoo.utils import (
     config_utils,
     conversion_utils,
@@ -28,10 +27,17 @@ from odoo.addons.onlyoffice_odoo.utils import (
     url_utils,
 )
 
-from .spreadsheet_docbuilder import XLSX_MIMETYPE, SpreadsheetDocBuilder
+from ..models.onlyoffice_odoo_documents import SAVING_ROLES
+from .spreadsheet_docbuilder import (
+    XLSX_MIMETYPE,
+    SpreadsheetDocBuilder,
+    _delete_docbuilder_data,
+    _store_docbuilder_data,
+)
 from .spreadsheet_formulas import (
     SpreadsheetFormulaEvaluator,
     compute_filter_values,
+    formula_context,
     load_metadata_for_document,
 )
 
@@ -44,41 +50,63 @@ _formula_evaluator = SpreadsheetFormulaEvaluator()
 _docbuilder = SpreadsheetDocBuilder(_formula_evaluator)
 
 
+def _can_write(document):
+    """Whether the current user may write the document in Odoo."""
+    try:
+        document.check_access_rights("write")
+        document.check_access_rule("write")
+    except AccessError:
+        return False
+    return True
+
+
 def _get_document_share_role(document):
-    """Resolve the effective ONLYOFFICE sharing role of the current user on a document.
+    """The ONLYOFFICE role of the current user on a document, by the same rule as when it is opened."""
+    return request.env["onlyoffice.odoo.documents"]._get_user_role(document, request.env.user, _can_write(document))
 
-    Mirrors the resolution order used by OnlyofficeConnector.get_documents_permissions
-    so conversion access matches editor/view access.
+
+# The ONLYOFFICE roles from the least to the most.
+_ROLE_RANK = {
+    role: rank
+    for rank, role in enumerate(("none", "viewer", "form_filling", "commenter", "reviewer", "custom_filter", "editor"))
+}
+
+
+def _get_share_link_role(document, user):
+    """The ONLYOFFICE role of whoever opens a document through a share link: "none" closes it.
+
+    A user with a role of their own on the document gets it within their rights of Odoo, as in the app (a role that
+    saves the file needs the right to write it); the link gives them at least what it gives anybody.
     """
-    if document.owner_id.id == request.env.user.id:
-        return "editor"
+    access = request.env["onlyoffice.odoo.documents.access"].sudo().search([("document_id", "=", document.id)], limit=1)
+    role = access.link_access or "viewer"
+    if user and not user._is_public():
+        access_user = (
+            request.env["onlyoffice.odoo.documents.access.user"]
+            .sudo()
+            .search([("document_id", "=", document.id), ("user_id", "=", user.id)], limit=1)
+        )
+        if access_user.role and access_user.role != "none":
+            own_role = request.env["onlyoffice.odoo.documents"]._get_role_within_odoo_rights(
+                document, user, _can_write(document.with_user(user))
+            )
+            role = max(role, own_role, key=lambda r: _ROLE_RANK.get(r, 0))
+    # A frozen spreadsheet is only viewed.
+    return "viewer" if document.onlyoffice_frozen and role != "none" else role
 
-    access_user = request.env["onlyoffice.odoo.documents.access.user"].search(
-        [("document_id", "=", document.id), ("user_id", "=", request.env.user.id)], limit=1
-    )
-    if access_user:
-        return access_user.role
 
-    access = request.env["onlyoffice.odoo.documents.access"].search([("document_id", "=", document.id)], limit=1)
-    if access:
-        return access.internal_users
-
-    return "viewer"  # default role for internal users, consistent with get_documents_permissions
-
-
-def _validate_document_for_convert(document, save_to_documents):
+def _validate_document_for_convert(document, save_to_documents=False):
     """Validate access rights for converting a document, returning an error message or None."""
     try:
         document.check_access_rule("read")
     except AccessError:
         return _("You do not have access to this document")
 
-    if document.is_locked and document.lock_uid.id != request.env.user.id:
-        return _("This document is locked by another user")
-
+    # A lock only keeps others from changing the document; converting reads it, as a download does.
     if _get_document_share_role(document) == "none":
         return _("You do not have access to this document")
 
+    # Refused before the conversion runs; creating the copy still checks the rights of Odoo.
     if save_to_documents and not document.folder_id.has_write_access:
         return _("You do not have permission to create documents in this workspace")
 
@@ -101,10 +129,17 @@ class OnlyofficeDocuments_Connector(http.Controller):
         try:
             _logger.info(f"Getting new file template {request.env.user.lang} {supported_format}")
 
+            # A portal user may create documents through the API, never through ONLYOFFICE.
+            if not request.env.user._is_internal():
+                raise AccessError(_("Only internal users can create documents with ONLYOFFICE"))
+            # The formats of the blank files and of the forms of the gallery.
+            if supported_format not in ("docx", "xlsx", "pptx", "pdf"):
+                raise ValueError(f"Unsupported format {supported_format!r}")
             if url:
-                response = requests.get(url, stream=True, timeout=30)
-                response.raise_for_status()
-                file_data = response.content
+                # A form of the gallery: the address comes from the browser, only the files of the gallery are taken.
+                if supported_format != urlparse(url).path.rsplit(".", 1)[-1].lower():
+                    raise ValueError(f"The format {supported_format!r} is not the one of the form file")
+                file_data = url_utils.download_form_file(url, request.env)
             else:
                 file_data = file_utils.get_default_file_template(request.env.user.lang, supported_format)
 
@@ -115,21 +150,10 @@ class OnlyofficeDocuments_Connector(http.Controller):
                 "folder_id": int(folder_id),
             }
 
-            document = request.env["documents.document"].create(data)
-            request.env["onlyoffice.odoo.documents.access"].create(
-                {
-                    "document_id": document.id,
-                    "internal_users": "none",
-                    "link_access": "viewer",
-                }
-            )
-            request.env["onlyoffice.odoo.documents.access.user"].create(
-                {
-                    "document_id": document.id,
-                    "user_id": request.env.user.id,
-                    "role": "editor",
-                }
-            )
+            # No ONLYOFFICE roles: the rights of Odoo decide until the owner sets some. Record rules are checked
+            # after the insert: roll it back when they refuse, the error is swallowed below.
+            with request.env.cr.savepoint():
+                document = request.env["documents.document"].create(data)
             result["file_id"] = document.attachment_id.id
             result["document_id"] = document.id
 
@@ -140,8 +164,10 @@ class OnlyofficeDocuments_Connector(http.Controller):
         return json.dumps(result)
 
     @http.route("/onlyoffice/documents/file/convert", auth="user", methods=["POST"], type="json")
-    def post_file_convert(self, document_id, target_format, save_to_documents=False):
+    def post_file_convert(self, document_id, target_format, save_to_documents=False, xlsx_base64=None):  # noqa: C901
+        """Convert a document with the Document Server; an Odoo Spreadsheet from ``xlsx_base64``, its native export."""
         result = {"error": None}
+        source_token = None
 
         try:
             document = request.env["documents.document"].browse(int(document_id)).exists()
@@ -159,75 +185,109 @@ class OnlyofficeDocuments_Connector(http.Controller):
                 result["error"] = _("Document has no attachment")
                 return json.dumps(result)
 
-            source_ext = file_utils.get_file_ext(attachment.name)
+            # An Odoo Spreadsheet is converted from its XLSX export, as it is opened; a name without extension
+            # gets the format of the type of the file.
+            is_spreadsheet = document.handler == "spreadsheet"
+            source_data = None
+            if is_spreadsheet:
+                if not xlsx_base64:
+                    result["error"] = _("Native spreadsheet export is required for conversion")
+                    return json.dumps(result)
+                source_data = base64.b64decode(xlsx_base64)
+                source_ext = "xlsx"
+                title = document.name
+            else:
+                source_ext = file_utils.get_file_ext(attachment.name) or file_utils.get_ext_by_mime(attachment.mimetype)
+                title = file_utils.get_file_title_without_ext(attachment.name)
             target_format = (target_format or "").lower()
 
             allowed_formats = []
             for supported_format in format_utils.get_supported_formats():
                 if supported_format.name == source_ext:
-                    allowed_formats = supported_format.convert
+                    allowed_formats = list(supported_format.convert)
                     break
+            if is_spreadsheet:
+                allowed_formats.append("xlsx")
 
             if target_format not in allowed_formats:
                 result["error"] = _("Unsupported target format")
                 return json.dumps(result)
 
-            jwt_header = config_utils.get_jwt_header(request.env)
-            jwt_secret = config_utils.get_jwt_secret(request.env)
-            internal_jwt_secret = config_utils.get_internal_jwt_secret(request.env)
-            docserver_url = config_utils.get_doc_server_public_url(request.env)
-            docserver_url = url_utils.replace_public_url_to_internal(request.env, docserver_url)
-            odoo_url = config_utils.get_base_or_odoo_url(request.env)
+            if is_spreadsheet and target_format == "xlsx":
+                # The export itself is the XLSX file.
+                converted_data = source_data
+            else:
+                jwt_header = config_utils.get_jwt_header(request.env)
+                jwt_secret = config_utils.get_jwt_secret(request.env)
+                internal_jwt_secret = config_utils.get_internal_jwt_secret(request.env)
+                docserver_url = config_utils.get_doc_server_public_url(request.env)
+                docserver_url = url_utils.replace_public_url_to_internal(request.env, docserver_url)
+                odoo_url = config_utils.get_base_or_odoo_url(request.env)
 
-            oo_security_token = jwt_utils.encode_payload(request.env, {"id": request.env.user.id}, internal_jwt_secret)
-            oo_security_token = (
-                oo_security_token.decode("utf-8") if isinstance(oo_security_token, bytes) else oo_security_token
-            )
+                oo_security_token = jwt_utils.encode_payload(
+                    request.env, {"id": request.env.user.id}, internal_jwt_secret
+                )
+                oo_security_token = (
+                    oo_security_token.decode("utf-8") if isinstance(oo_security_token, bytes) else oo_security_token
+                )
 
-            source_url = f"{odoo_url}onlyoffice/file/content/{attachment.id}?oo_security_token={oo_security_token}"
-            region = conversion_utils.get_region(request.env.user.lang)
-            body_json = conversion_utils.build_conversion_body(
-                source_url, source_ext, target_format, extra_options={"async": False}, region=region
-            )
-            conversion_url = os.path.join(docserver_url, "converter", f"?shardkey={body_json['key']}")
-            body_json, headers = conversion_utils.sign_conversion_request(
-                request.env, body_json, jwt_secret, jwt_header
-            )
+                source_url = f"{odoo_url}onlyoffice/file/content/{attachment.id}?oo_security_token={oo_security_token}"
+                if source_data is not None:
+                    # The export is served once to the Document Server, as the files of the Document Builder.
+                    source_token = secrets.token_urlsafe(32)
+                    _store_docbuilder_data(
+                        source_token,
+                        {"mode": "convert_source", "xlsx_base64": xlsx_base64, "_token": source_token},
+                    )
+                    source_url = f"{odoo_url}onlyoffice/documents/docbuilder_file/{source_token}"
+                region = conversion_utils.get_region(request.env.user.lang)
+                body_json = conversion_utils.build_conversion_body(
+                    source_url, source_ext, target_format, extra_options={"async": False}, region=region
+                )
+                conversion_url = os.path.join(docserver_url, "converter", f"?shardkey={body_json['key']}")
+                body_json, headers = conversion_utils.sign_conversion_request(
+                    request.env, body_json, jwt_secret, jwt_header
+                )
 
-            response = onlyoffice_request(
-                url=conversion_url,
-                method="post",
-                opts={"data": json.dumps(body_json), "headers": headers},
-                env=request.env,
-            )
-            conversion_result = conversion_utils.parse_conversion_response(response)
+                response = onlyoffice_request(
+                    url=conversion_url,
+                    method="post",
+                    opts={"data": json.dumps(body_json), "headers": headers},
+                    env=request.env,
+                )
+                conversion_result = conversion_utils.parse_conversion_response(response)
 
-            if "error" in conversion_result:
-                _logger.error("Document conversion failed: %s", conversion_result.get("error"))
-                result["error"] = conversion_result.get("message") or _("Document conversion failed")
-                return json.dumps(result)
+                if "error" in conversion_result:
+                    _logger.error("Document conversion failed: %s", conversion_result.get("error"))
+                    result["error"] = conversion_result.get("message") or _("Document conversion failed")
+                    return json.dumps(result)
 
-            file_url = conversion_result.get("fileUrl")
-            if not file_url:
-                result["error"] = _("Conversion service did not return a file")
-                return json.dumps(result)
+                file_url = conversion_result.get("fileUrl")
+                if not file_url:
+                    result["error"] = _("Conversion service did not return a file")
+                    return json.dumps(result)
 
-            file_response = onlyoffice_request(url=file_url, method="get", env=request.env)
-            converted_data = file_response.content
+                file_response = onlyoffice_request(url=file_url, method="get", env=request.env)
+                converted_data = file_response.content
 
-            title = file_utils.get_file_title_without_ext(attachment.name)
             new_name = f"{title}.{target_format}"
 
             if save_to_documents:
-                new_document = request.env["documents.document"].create(
-                    {
-                        "name": new_name,
-                        "raw": converted_data,
-                        "mimetype": file_utils.get_mime_by_ext(target_format)
-                        or (guess_type(new_name)[0] or "application/octet-stream"),
-                        "folder_id": document.folder_id.id,
-                    }
-                )
+                # The rights of Odoo decide whether the user may create it next to the source.
+                try:
+                    with request.env.cr.savepoint():
+                        new_document = request.env["documents.document"].create(
+                            {
+                                "name": new_name,
+                                "raw": converted_data,
+                                "mimetype": file_utils.get_mime_by_ext(target_format)
+                                or (guess_type(new_name)[0] or "application/octet-stream"),
+                                "folder_id": document.folder_id.id,
+                            }
+                        )
+                except AccessError:
+                    result["error"] = _("You do not have permission to create documents in this workspace")
+                    return json.dumps(result)
 
                 result["saved"] = True
                 result["document_id"] = new_document.id
@@ -239,6 +299,9 @@ class OnlyofficeDocuments_Connector(http.Controller):
         except Exception as ex:
             _logger.exception(f"Failed to convert document {ex!s}")
             result["error"] = _("Failed to convert document")
+        finally:
+            if source_token:
+                _delete_docbuilder_data(source_token)
 
         return json.dumps(result)
 
@@ -346,35 +409,19 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
             editor_values["has_odoo_formulas"] = True
             try:
                 metadata = load_metadata_for_document(document)
-                editor_values["filter_values_json"] = markupsafe.Markup(json.dumps(compute_filter_values(metadata)))
+                # Printed inside a <script> of the editor page, and the labels come from the file (its metadata
+                # sheet): scriptsafe escapes "</script>" and the like, json.dumps does not.
+                editor_values["filter_values_json"] = scriptsafe.dumps(compute_filter_values(metadata))
             except Exception:
-                editor_values["filter_values_json"] = markupsafe.Markup("{}")
+                editor_values["filter_values_json"] = scriptsafe.dumps({})
 
         return editor_values
 
     def prepare_share_editor(self, document, access_token, share_id):
-        role = "viewer"
-        access = (
-            request.env["onlyoffice.odoo.documents.access"].sudo().search([("document_id", "=", document.id)], limit=1)
-        )
-        if access:
-            if access.link_access != "none":
-                role = access.link_access
-            else:
-                role = None
-
         public_user = request.env.ref("base.public_user")
         current_user = request.env.user
-        if current_user and current_user.id != public_user.id:
-            access_user = (
-                request.env["onlyoffice.odoo.documents.access.user"]
-                .sudo()
-                .search([("document_id", "=", document.id), ("user_id", "=", current_user.id)], limit=1)
-            )
-            if access_user and access_user.role != "none":
-                role = access_user.role
-
-        if not role:
+        role = _get_share_link_role(document, current_user)
+        if role == "none":
             raise AccessError(_("User has no read access rights to open this document"))
 
         attachment = self.get_attachment(document.attachment_id.id)
@@ -408,7 +455,7 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
             },
         }
 
-        if not role or role == "viewer":
+        if role == "viewer":
             root_config["editorConfig"]["mode"] = "view"
             root_config["document"]["permissions"]["edit"] = False
         elif role == "commenter":
@@ -431,7 +478,7 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
             root_config["document"]["permissions"]["edit"] = True
             root_config["document"]["permissions"]["modifyFilter"] = False
 
-        if role and role != "viewer":
+        if role in SAVING_ROLES:
             token_user = current_user if current_user and current_user.id != public_user.id else public_user
             security_token = jwt_utils.encode_payload(
                 request.env, {"id": token_user.id}, config_utils.get_internal_jwt_secret(request.env)
@@ -456,6 +503,7 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
             "docTitle": filename,
             "docIcon": f"/onlyoffice_odoo/static/description/editor_icons/{document_type}.ico",
             "docApiJS": f"{docserver_url}web-apps/apps/api/documents/api.js?shardkey={key}",
+            "customFunctionsJS": file_utils.get_custom_functions_url(),
             "editorConfig": root_config,
         }
 
@@ -475,26 +523,8 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
             share = request.env["documents.share"].sudo().browse(int(share_id))
             document = share._get_documents_and_check_access(access_token, [int(document_id)], operation="read")
 
-            access = (
-                request.env["onlyoffice.odoo.documents.access"]
-                .sudo()
-                .search([("document_id", "=", document.id)], limit=1)
-            )
-            can_write = False
-            if access:
-                if access.link_access in ("editor", "custom_filter"):
-                    can_write = True
-
-            if not can_write and user:
-                access_user = (
-                    request.env["onlyoffice.odoo.documents.access.user"]
-                    .sudo()
-                    .search([("document_id", "=", document.id), ("user_id", "=", user.id)], limit=1)
-                )
-                if access_user and access_user.role in ("editor", "custom_filter"):
-                    can_write = True
-
-            if not can_write:
+            # The same roles as the editor got a callback URL for.
+            if _get_share_link_role(document, user) not in SAVING_ROLES:
                 raise Exception("No access rights to overwrite this document for access via share link")
 
             attachment = request.env["ir.attachment"].sudo().browse([document.attachment_id.id]).exists().ensure_one()
@@ -517,8 +547,8 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
             status = body["status"]
 
             if (status == 2) | (status == 3):  # mustsave, corrupted
-                file_url = url_utils.replace_public_url_to_internal(request.env, body.get("url"))
-                datas = base64.encodebytes(urlopen(file_url, timeout=120).read())
+                file_url = body.get("url")
+                datas = base64.encodebytes(onlyoffice_urlopen(file_url, env=request.env).read())
                 document = request.env["documents.document"].sudo().browse(int(attachment.res_id))
                 document.with_user(user).sudo().write(
                     {
@@ -571,13 +601,16 @@ class OnlyOfficeShareRoute(ShareRoute):
         return request.redirect("/web#action=documents.document_action&menu_id=documents.menu_root")
 
     @http.route("/onlyoffice/documents/convert_spreadsheet_via_docbuilder", auth="user", methods=["POST"], type="json")
-    def convert_spreadsheet_via_docbuilder(self, document_id, xlsx_base64=None):
+    def convert_spreadsheet_via_docbuilder(
+        self, document_id, xlsx_base64=None, spreadsheet_data=None, sheet_names=None
+    ):
         """Convert an Odoo Spreadsheet to XLSX via ONLYOFFICE, keeping formulas.
 
         ``xlsx_base64`` (a native browser export) is required; only its
         ODOO.* cells are patched. Returns an error if it is missing.
+        ``spreadsheet_data`` and ``sheet_names``: the data and the sheet names of that export.
         """
-        return _docbuilder.convert_spreadsheet_to_xlsx(document_id, xlsx_base64)
+        return _docbuilder.convert_spreadsheet_to_xlsx(document_id, xlsx_base64, spreadsheet_data, sheet_names)
 
     @http.route("/onlyoffice/documents/docbuilder_callback/<string:oo_security_token>", auth="public", methods=["GET"])
     def docbuilder_callback(self, oo_security_token):
@@ -622,8 +655,11 @@ class OnlyOfficeShareRoute(ShareRoute):
         csrf=False,
         cors="*",
     )
-    def evaluate_formulas_batch(self, document_id, formulas, jwt_token=None):
-        """Evaluate several ODOO formulas in one request, sharing the document snapshot."""
+    def evaluate_formulas_batch(self, document_id, formulas, jwt_token=None, time_zone=None):
+        """Evaluate several ODOO formulas in one request, sharing the document snapshot.
+
+        ``time_zone`` is that of the browser of the editor, for the dates and times of lists.
+        """
         if request.httprequest.method == "OPTIONS":
             return {}
 
@@ -650,12 +686,11 @@ class OnlyOfficeShareRoute(ShareRoute):
             _logger.warning("evaluate_formulas_batch: token validation failed for doc %s: %s", document_id, e)
             return {"error": "Invalid security token"}
 
-        # Switch to the authenticated user (correct uid for domain resolution)
-        # and their language (this route is public, so the ambient context's
-        # language does not reflect the actual user).
-        request.update_env(
-            user=token_uid, context=dict(request.env.context, lang=user.lang or request.env.context.get("lang"))
-        )
+        # Switch to the authenticated user (correct uid for domain resolution),
+        # their language and time zones (this route is public, so the ambient
+        # context does not reflect the actual user).
+        context = dict(request.env.context, lang=user.lang or request.env.context.get("lang"))
+        request.update_env(user=token_uid, context=formula_context(context, user.tz, time_zone))
 
         # Load snapshot once for the whole batch
         snapshot = _formula_evaluator.load_document_snapshot(document_id)
@@ -663,15 +698,20 @@ class OnlyOfficeShareRoute(ShareRoute):
         # Attach a read_group cache so pivot evaluations share results
         request._rg_cache = {}
 
-        values = {}
+        # An error is returned apart from the values: the editor makes it an error of the cell, as Odoo does.
+        values, errors = {}, {}
         for formula in formulas or []:
             try:
-                values[formula] = _formula_evaluator.evaluate_single_formula(snapshot, formula)
+                value = _formula_evaluator.evaluate_single_formula(snapshot, formula)
             except Exception as e:
                 _logger.warning("Batch formula error for %s: %s", formula, e)
-                values[formula] = f"#ERROR: {e}"
+                value = f"#ERROR: {e}"
+            if isinstance(value, str) and value.startswith("#ERROR: "):
+                errors[formula] = value[len("#ERROR: ") :]
+            else:
+                values[formula] = value
 
-        return {"values": values}
+        return {"values": values, "errors": errors}
 
     @http.route(
         "/onlyoffice/documents/insert_list_in_xlsx",
