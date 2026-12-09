@@ -45,7 +45,7 @@
                     <t t-foreach="category.subcategories" t-as="subcategory" t-key="subcategory.id">
                       <div
                         class="dropdown-item o_menu_item"
-                        t-on-click="() => this.onFilterSelect({ name: subcategory.name, subcategory: subcategory.id })"
+                        t-on-click="() => this.onFilterSelect({ name: subcategory.name, category: category.id })"
                       >
                         <span t-esc="subcategory.name" />
                       </div>

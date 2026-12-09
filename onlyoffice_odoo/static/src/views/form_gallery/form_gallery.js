@@ -105,13 +105,13 @@ export class FormGallery extends Component {
 
     try {
       const params = {
+        category: this.state.filter?.category,
         ext: this.state.type,
         locale: this.state.locale.code,
         page: Math.floor(this.state.offset / this.state.limit) + 1,
         page_size: this.state.limit,
         purpose: this.state.filter?.purpose,
         search: this.state.search,
-        subcategory: this.state.filter?.subcategory,
       }
 
       const response = await this.rpc("/onlyoffice/oforms", params)

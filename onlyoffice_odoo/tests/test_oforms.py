@@ -73,18 +73,22 @@ class TestOformsProxy(HttpCase):
         self.assertEqual(api_params[ext_filter], "docx")
 
     def test_forms_request_maps_the_gallery_filters(self):
-        params = {"ext": "docx", "search": "lease", "subcategory": "s1", "purpose": "business", "page": 2}
+        """The gallery filters become the API filters; a category is sent in the only form the API applies."""
+        params = {"ext": "docx", "search": "lease", "category": "contracts-legal", "purpose": "business", "page": 2}
         _data, get = self._call("/onlyoffice/oforms", {"data": []}, **params)
         self.assertTrue(get.call_args.args[0].endswith("/oforms"))
         api_params = get.call_args.kwargs["params"]
         self.assertEqual(api_params["filters[form_exts][ext][$eq]"], "docx")
         self.assertEqual(api_params["populate[file_oform][filters][url][$endsWith]"], ".docx")
         self.assertEqual(api_params["filters[name_form][$containsi]"], "lease")
-        self.assertEqual(api_params["filters[subcategories][documentId][$eq]"], "s1")
+        self.assertEqual(api_params["filters[subcategories][parent_categories][documentId][$in][0]"], "contracts-legal")
         self.assertEqual(api_params["filters[subcategories][parent_categories][purpose][key][$eq]"], "business")
         self.assertEqual(api_params["pagination[page]"], 2)
+        # The API ignores a filter by subcategory: with it a category would show every form
+        self.assertFalse([key for key in api_params if key.startswith("filters[subcategories][documentId]")])
 
     def test_forms_request_without_filters(self):
+        """Without a gallery filter only the type and the locale filter the forms."""
         _data, get = self._call("/onlyoffice/oforms", {"data": []})
         api_params = get.call_args.kwargs["params"]
         self.assertEqual(api_params["filters[form_exts][ext][$eq]"], "pdf")

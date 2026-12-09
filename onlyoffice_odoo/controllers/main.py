@@ -634,7 +634,7 @@ class OnlyOfficeOFormsDocumentsController(http.Controller):
         return {"data": purposes}
 
     @http.route("/onlyoffice/oforms", type="json", auth="user")
-    def get_oforms(self, ext="pdf", locale="en", page=1, page_size=12, search=None, purpose=None, subcategory=None):
+    def get_oforms(self, ext="pdf", locale="en", page=1, page_size=12, search=None, purpose=None, category=None):
         api_params = {
             "fields[0]": "name_form",
             "fields[1]": "description_card",
@@ -652,8 +652,9 @@ class OnlyOfficeOFormsDocumentsController(http.Controller):
 
         if search:
             api_params["filters[name_form][$containsi]"] = search
-        if subcategory:
-            api_params["filters[subcategories][documentId][$eq]"] = subcategory
+        if category:
+            # The API filters by the documentId of a category only in this form; it ignores a filter by subcategory.
+            api_params["filters[subcategories][parent_categories][documentId][$in][0]"] = category
         if purpose:
             api_params["filters[subcategories][parent_categories][purpose][key][$eq]"] = purpose
 
