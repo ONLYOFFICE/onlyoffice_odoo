@@ -65,10 +65,17 @@ permissions; history versions are forced to view mode; see `onlyoffice-odoo-docu
 digits, `space _ - , . : @ +`), `_check_document_access(document)` (lock + `check_access_rule("read")`).
 
 `OnlyOfficeOFormsDocumentsController(http.Controller)` — JSON proxies for the form-template gallery
-(`/onlyoffice/oforms/locales`, `/onlyoffice/oforms/category-types`, `/onlyoffice/oforms/subcategories`,
-`/onlyoffice/oforms`, all `auth="user"`). They call `oforms.onlyoffice.com` / `cmsoforms.onlyoffice.com` with plain
-`requests` (timeout 20 s) — this is not Document Server traffic, so `onlyoffice_request` is not used here. Consumed by
-the `FormGallery` component.
+(`/onlyoffice/oforms/locales`, `/onlyoffice/oforms/categories`, `/onlyoffice/oforms`, all `auth="user"`). They call the
+Strapi v5 CMS `templates.onlyoffice.com/dashboard/v2/api` (`i18n/locales`, `purposes`, `oforms`) with plain `requests`
+(timeout 20 s) — this is not Document Server traffic, so `onlyoffice_request` is not used here. A failed request or a
+response that is not JSON becomes a `UserError` "Failed to connect to Forms API". Forms come back in the flat v5 shape
+(`form.name_form`, `form.file_oform[0].url`, `form.card_prewiew.url`); categories are listed by purpose (Business /
+Personal) and forms are filtered by the category `documentId` (numeric ids differ per locale). The API only imitates
+Strapi: it applies only the filters DocSpace sends (`OformsFilter` in DocSpace-client) and silently ignores others,
+`fields[]` included. A category is filtered only as `filters[subcategories][parent_categories][documentId][$in][0]`;
+every category has one subcategory, a copy of itself, which carries the form count. Check a new filter against the live
+API, not only with mocks. Consumed by the `FormGallery` component and, through its `onDownload` callback, by
+`onlyoffice_odoo_documents` and `onlyoffice_odoo_templates`.
 
 ### `models/`
 

@@ -567,138 +567,107 @@ class OnlyofficeConnector(http.Controller):
 
 
 class OnlyOfficeOFormsDocumentsController(http.Controller):
-    CMSOFORMS_URL = "https://cmsoforms.onlyoffice.com/api"
-    OFORMS_URL = "https://oforms.onlyoffice.com/dashboard/api"
+    OFORMS_URL = "https://templates.onlyoffice.com/dashboard/v2/api"
     TIMEOUT = 20  # seconds
 
-    def _make_api_request(self, url, endpoint, params=None, method="GET", data=None, files=None):
-        url = f"{url}/{endpoint}"
+    def _make_api_request(self, endpoint, params=None):
+        url = f"{self.OFORMS_URL}/{endpoint}"
         try:
-            if method == "GET":
-                response = requests.get(url, params=params, timeout=self.TIMEOUT)
-            elif method == "POST":
-                response = requests.post(url, data=data, files=files, timeout=self.TIMEOUT)
-            else:
-                raise ValueError(f"Unsupported HTTP method: {method}")
-
+            response = requests.get(url, params=params, timeout=self.TIMEOUT)
             response.raise_for_status()
             return response.json()
-        except requests.exceptions.RequestException as e:
+        except (requests.exceptions.RequestException, ValueError) as e:
+            # ValueError: the response is not JSON (older requests do not wrap it in RequestException)
             _logger.error("API request failed to %s: %s", url, e)
             raise UserError(f"Failed to connect to Forms API: {str(e)}") from e
 
+    def _get_locale_name(self, code, langs):
+        """The name of a gallery locale from the Odoo languages: "pt-BR" is pt_BR, "de" is the language with the ISO
+        code "de" (de_DE), else the first language of the code ("xx" -> "xx_YY"). The API sends only the codes."""
+        lang = (
+            langs.filtered(lambda lang: lang.code == code.replace("-", "_"))
+            or langs.filtered(lambda lang: lang.iso_code == code)
+            or langs.filtered(lambda lang: lang.code.startswith(f"{code}_"))
+        )
+        return lang[:1].name or code
+
+    def _get_default_locale(self, codes):
+        """The gallery locale of the user language: the same code (pt_BR -> pt-BR), else the same language
+        (de_DE -> de, ar_001 -> ar), else English."""
+        lang = request.env.user.lang or "en_US"
+        for code in (lang.replace("_", "-"), lang.split("_")[0]):
+            if code in codes:
+                return code
+        return "en"
+
     @http.route("/onlyoffice/oforms/locales", type="json", auth="user")
     def get_oform_locales(self):
-        url = self.OFORMS_URL
-        endpoint = "i18n/locales"
-        response = self._make_api_request(url, endpoint)
+        response = self._make_api_request("i18n/locales")
         locales = response if isinstance(response, list) else []
+        codes = [locale["code"] for locale in locales if locale.get("code")]
+        # All languages, not only the installed ones: the gallery has its own.
+        langs = request.env["res.lang"].with_context(active_test=False).search([])
         return {
-            "data": [
-                {
-                    "code": locale.get("code"),
-                    "name": locale.get("name", locale.get("code")),
-                }
-                for locale in locales
-            ]
+            "data": [{"code": code, "name": self._get_locale_name(code, langs)} for code in codes],
+            "default": self._get_default_locale(codes),
         }
 
-    @http.route("/onlyoffice/oforms/category-types", type="json", auth="user")
-    def get_category_types(self, locale="en"):
-        url = self.OFORMS_URL
-        endpoint = "menu-translations"
-        params = {"populate": "*", "locale": locale}
-        response = self._make_api_request(url, endpoint, params=params)
+    @http.route("/onlyoffice/oforms/categories", type="json", auth="user")
+    def get_categories(self, ext="pdf", locale="en"):
+        """Purposes (Business / Personal) and their categories that hold forms of this type."""
+        subcategories = "populate[parent_categories][populate][subcategories]"
+        params = {
+            "fields[0]": "name",
+            "fields[1]": "key",
+            "populate[parent_categories][fields][0]": "name",
+            f"{subcategories}[fields][0]": "name",
+            f"{subcategories}[populate][oforms][count]": "true",
+            f"{subcategories}[populate][oforms][filters][form_exts][ext][$eq]": ext,
+            "locale": locale,
+        }
+        response = self._make_api_request("purposes", params=params)
 
-        categories = []
-        for item in response.get("data", []):
-            attrs = item.get("attributes", {})
-            localized_name = next(
-                (
-                    loc["attributes"]["name"]
-                    for loc in attrs.get("localizations", {}).get("data", [])
-                    if loc["attributes"]["locale"] == locale
-                ),
-                None,
-            ) or attrs.get("name", "")
+        purposes = []
+        for purpose in response.get("data", []):
+            categories = []
+            for category in purpose.get("parent_categories") or []:
+                # The API counts the forms only on subcategories. They are not listed: each category has one, a copy
+                # of itself, and forms are filtered by category.
+                count = sum(
+                    (subcategory.get("oforms") or {}).get("count") or 0
+                    for subcategory in category.get("subcategories") or []
+                )
+                if count:
+                    # Category ids differ between locales, the documentId is shared.
+                    categories.append({"id": category["documentId"], "name": category.get("name", "")})
+            if categories:
+                purposes.append({"key": purpose.get("key"), "name": purpose.get("name", ""), "categories": categories})
 
-            categories.append(
-                {
-                    "id": item["id"],
-                    "categoryId": attrs.get("categoryId"),
-                    "name": localized_name,
-                    "type": attrs.get("categoryTitle"),
-                }
-            )
-
-        return {"data": categories}
-
-    @http.route("/onlyoffice/oforms/subcategories", type="json", auth="user")
-    def get_subcategories(self, category_type, locale="en"):
-        url = self.OFORMS_URL
-        endpoint_map = {"categorie": "categories", "type": "types", "compilation": "compilations"}
-
-        if category_type not in endpoint_map:
-            return {"data": []}
-
-        endpoint = f"{endpoint_map[category_type]}"
-        params = {"populate": "*", "locale": locale}
-        response = self._make_api_request(url, endpoint, params=params)
-
-        subcategories = []
-        for item in response.get("data", []):
-            attrs = item.get("attributes", {})
-            localized_name = next(
-                (
-                    loc["attributes"][category_type]
-                    for loc in attrs.get("localizations", {}).get("data", [])
-                    if loc["attributes"]["locale"] == locale
-                ),
-                None,
-            ) or attrs.get(category_type, "")
-
-            subcategories.append(
-                {
-                    "id": item["id"],
-                    "name": localized_name,
-                    "category_type": endpoint_map[category_type],
-                }
-            )
-
-        return {"data": subcategories}
+        return {"data": purposes}
 
     @http.route("/onlyoffice/oforms", type="json", auth="user")
-    def get_oforms(self, params=None, **kwargs):
-        url = self.CMSOFORMS_URL
-        if params is None:
-            params = {}
-
+    def get_oforms(self, ext="pdf", locale="en", page=1, page_size=12, search=None, purpose=None, category=None):
         api_params = {
             "fields[0]": "name_form",
-            "fields[1]": "updatedAt",
-            "fields[2]": "description_card",
-            "fields[3]": "template_desc",
-            "filters[form_exts][ext][$eq]": params.get("type", "pdf"),
-            "locale": params.get("locale", "en"),
-            "pagination[page]": params.get("pagination[page]", 1),
-            "pagination[pageSize]": params.get("pagination[pageSize]", 12),
+            "fields[1]": "description_card",
             "populate[card_prewiew][fields][0]": "url",
-            "populate[template_image][fields][0]": "formats",
             "populate[file_oform][fields][0]": "url",
             "populate[file_oform][fields][1]": "name",
             "populate[file_oform][fields][2]": "ext",
-            "populate[file_oform][filters][url][$endsWith]": "." + params.get("type", "pdf"),
+            "populate[file_oform][filters][url][$endsWith]": f".{ext}",
+            "filters[form_exts][ext][$eq]": ext,
+            "locale": locale,
+            "pagination[page]": page,
+            "pagination[pageSize]": page_size,
+            "sort[0]": "name_form:asc",
         }
 
-        if "filters[name_form][$containsi]" in params:
-            api_params["filters[name_form][$containsi]"] = params["filters[name_form][$containsi]"]
+        if search:
+            api_params["filters[name_form][$containsi]"] = search
+        if category:
+            # The API filters by the documentId of a category only in this form; it ignores a filter by subcategory.
+            api_params["filters[subcategories][parent_categories][documentId][$in][0]"] = category
+        if purpose:
+            api_params["filters[subcategories][parent_categories][purpose][key][$eq]"] = purpose
 
-        if "filters[categories][$eq]" in params:
-            api_params["filters[categories][id][$eq]"] = params["filters[categories][$eq]"]
-        elif "filters[types][$eq]" in params:
-            api_params["filters[types][id][$eq]"] = params["filters[types][$eq]"]
-        elif "filters[compilations][$eq]" in params:
-            api_params["filters[compilations][id][$eq]"] = params["filters[compilations][$eq]"]
-
-        response = self._make_api_request(url, "oforms", params=api_params)
-        return response
+        return self._make_api_request("oforms", params=api_params)
