@@ -19,26 +19,29 @@
             <Dropdown>
               <button class="btn btn-light">
                 <i class="me-1 oi" data-icon="filter_alt" />
-                <span class="o_dropdown_title">Categories</span>
+                <span class="o_dropdown_title" t-if="this.state.filter" t-out="this.state.filter.name" />
+                <span class="o_dropdown_title" t-else="">Categories</span>
               </button>
               <t t-set-slot="content">
-                <DropdownItem onSelected="() => this.onAllSubcategorySelect()">
+                <DropdownItem onSelected="() => this.onFilterSelect(null)">
                     View all templates
                 </DropdownItem>
-                <div role="separator" class="dropdown-divider" />
-                <t t-foreach="this.state.categories" t-as="category" t-key="category.id">
-                  <Dropdown t-props="dropdownProps">
-                    <button class="btn btn-light">
-                      <span class="o_dropdown_title" t-out="category.name" />
-                    </button>
-                    <t t-set-slot="content">
-                      <t t-foreach="this.state.subcategories[category.categoryId]" t-as="subcat" t-key="subcat.id">
-                        <DropdownItem onSelected="() => this.onSubcategorySelect(subcat)">
-                          <span t-esc="subcat.name" />
-                        </DropdownItem>
-                      </t>
-                    </t>
-                  </Dropdown>
+                <t t-foreach="this.state.purposes" t-as="purpose" t-key="purpose.key">
+                  <div role="separator" class="dropdown-divider" />
+                  <DropdownItem
+                    class="'fw-bold'"
+                    onSelected="() => this.onFilterSelect({ name: purpose.name, purpose: purpose.key })"
+                  >
+                    <t t-out="purpose.name" />
+                  </DropdownItem>
+                  <t t-foreach="purpose.categories" t-as="category" t-key="category.id">
+                    <DropdownItem
+                      class="'ps-4'"
+                      onSelected="() => this.onFilterSelect({ name: category.name, category: category.id })"
+                    >
+                      <t t-out="category.name" />
+                    </DropdownItem>
+                  </t>
                 </t>
               </t>
             </Dropdown>
@@ -71,7 +74,7 @@
             <Dropdown>
               <button class="btn btn-light">
                 <i class="me-1 oi" data-icon="translate" />
-                <span class="o_dropdown_title">Language</span>
+                <span class="o_dropdown_title" title="Language" t-out="this.state.locale.name" />
               </button>
               <t t-set-slot="content">
                 <t t-foreach="this.state.locales" t-as="locale" t-key="locale.code">
@@ -137,16 +140,16 @@
                   <div>
                     <img
                       class="o_onlyoffice_kanban_image"
-                      t-att-src="this.getPreviewUrl(form) || this.getImageUrl(form) || '/web/static/img/placeholder.png'"
-                      t-att-alt="form.attributes.name_form"
-                      t-on-click="() => this.previewForm(form.attributes.file_oform.data[0].attributes.url, form.attributes.name_form, form.attributes.file_oform.data[0].attributes.name )"
+                      t-att-src="form.card_prewiew?.url || '/web/static/img/placeholder.png'"
+                      t-att-alt="form.name_form"
+                      t-on-click="() => this.previewForm(form.file_oform[0].url, form.name_form, form.file_oform[0].ext)"
                     />
                   </div>
                 </div>
                 <div class="d-flex justify-content-between">
                   <div class="o_onlyoffice_kanban_details_wrapper w-100 justify-content-between d-flex m-2">
-                    <span t-esc="form.attributes.name_form" />
-                    <i class="oi" data-icon="info" t-attf-data-tooltip="{{form.attributes.description_card}}" />
+                    <span t-out="form.name_form" />
+                    <i class="oi" data-icon="info" t-attf-data-tooltip="{{form.description_card}}" />
                   </div>
                 </div>
               </div>

@@ -65,10 +65,17 @@ permissions; history versions are forced to view mode; see `onlyoffice-odoo-docu
 digits, `space _ - , . : @ +`), `_check_document_access(document)` (lock + `check_access_rule("read")`).
 
 `OnlyOfficeOFormsDocumentsController(http.Controller)` — JSON proxies for the form-template gallery
-(`/onlyoffice/oforms/locales`, `/onlyoffice/oforms/category-types`, `/onlyoffice/oforms/subcategories`,
-`/onlyoffice/oforms`, all `auth="user"`). They call `oforms.onlyoffice.com` / `cmsoforms.onlyoffice.com` with plain
-`requests` (timeout 20 s) — this is not Document Server traffic, so `onlyoffice_request` is not used here. Consumed by
-the `FormGallery` component.
+(`/onlyoffice/oforms/locales`, `/onlyoffice/oforms/categories`, `/onlyoffice/oforms`, all `auth="user"`). They call the
+Strapi v5 CMS `templates.onlyoffice.com/dashboard/v2/api` (`i18n/locales`, `purposes`, `oforms`) with plain `requests`
+(timeout 20 s) — this is not Document Server traffic, so `onlyoffice_request` is not used here. A failed request or a
+response that is not JSON becomes a `UserError` "Failed to connect to Forms API". Forms come back in the flat v5 shape
+(`form.name_form`, `form.file_oform[0].url`, `form.card_prewiew.url`); categories are listed by purpose (Business /
+Personal) and forms are filtered by the category `documentId` (numeric ids differ per locale). The API only imitates
+Strapi: it applies only the filters DocSpace sends (`OformsFilter` in DocSpace-client) and silently ignores others,
+`fields[]` included. A category is filtered only as `filters[subcategories][parent_categories][documentId][$in][0]`;
+every category has one subcategory, a copy of itself, which carries the form count. Check a new filter against the live
+API, not only with mocks. Consumed by the `FormGallery` component and, through its `onDownload` callback, by
+`onlyoffice_odoo_documents` and `onlyoffice_odoo_templates`.
 
 ### `models/`
 
@@ -104,8 +111,8 @@ the base callback only touches it inside the `documents.document` branch.
   `decode_token(env, token, secret=None)`. `secret=None` means the Document Server secret.
 - `url_utils.py` — `replace_public_url_to_internal(env, url)` for server-to-server calls (Docker networks).
 - `format_utils.py` — `Format(name, type, actions, convert, mime)` and `get_supported_formats()` which parses
-  `static/assets/document_formats/onlyoffice-docs-formats.json` (vendored submodule with its own LICENSE/CHANGELOG; do
-  not edit by hand).
+  `static/assets/document_formats/onlyoffice-docs-formats.json` (copy of `ONLYOFFICE/document-formats` with its own
+  LICENSE/CHANGELOG; do not edit by hand, see `update-assets`).
 - `file_utils.py` — `get_file_ext`, `get_file_type` (word/cell/slide/pdf/diagram), `can_view`, `can_edit`,
   `can_fill_form`, `get_mime_by_ext` (docx/xlsx/pptx/pdf only), `get_file_title_without_ext`, and
   `get_default_file_template(lang, ext)` → bytes of `static/assets/document_templates/<locale>/new.<ext>`
@@ -160,8 +167,8 @@ Assets (`web.assets_backend`): `static/src/actions/*`, `static/src/components/*/
 Repo-wide rules (Document Server calls only through the helpers, token checks on public routes, URL building, no new
 `cr.commit()`) are in `onlyoffice-odoo-core` and apply here first. In addition:
 
-- Add new formats to the vendored JSON (submodule update), never as hard-coded lists; new blank templates go to
-  `static/assets/document_templates/<locale>/`.
+- Formats and blank templates come from their upstream repositories, never as hard-coded lists or hand-edited files:
+  follow `update-assets`.
 - New settings: add the constant, a `get_*`/`set_*` pair, the `res.config.settings` field, `get_values`/`set_values`
   wiring, and the settings view — and decide whether `settings_changed` should trigger validation.
 - Anything shown to the Document Server (filename, title) goes through `filter_xss`.
