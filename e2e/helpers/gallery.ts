@@ -22,21 +22,20 @@ export async function withFormFilesMirror(odoo: Odoo, test: () => Promise<void>)
 }
 
 /**
- * Stubs the form gallery API (oforms.onlyoffice.com, proxied by /onlyoffice/oforms*) with one form named `name`.
- * The proxy routes themselves are unit-tested in onlyoffice_odoo/tests/test_oforms.py.
+ * Stubs the form gallery API (templates.onlyoffice.com/dashboard/v2/api, proxied by /onlyoffice/oforms*) with one form
+ * named `name`. The proxy routes themselves are unit-tested in onlyoffice_odoo/tests/test_oforms.py.
  */
 export async function stubFormGallery(page: Page, name: string) {
   const form = {
     id: 1,
-    attributes: {
-      name_form: name,
-      file_oform: { data: [{ attributes: { url: GALLERY_FORM_URL, ext: ".pdf" } }] },
-    },
+    documentId: "e2e",
+    name_form: name,
+    file_oform: [{ url: GALLERY_FORM_URL, name: GALLERY_FORM_URL.replace(/^.*\//, ""), ext: ".pdf" }],
   }
   const reply = (result: unknown) => (route: Route) =>
     route.fulfill({ json: { jsonrpc: "2.0", id: route.request().postDataJSON().id, result } })
   await page.route("**/onlyoffice/oforms/locales", reply({ data: [{ code: "en", name: "English" }] }))
-  await page.route("**/onlyoffice/oforms/category-types", reply({ data: [] }))
+  await page.route("**/onlyoffice/oforms/categories", reply({ data: [] }))
   await page.route("**/onlyoffice/oforms", reply({ data: [form], meta: { pagination: { total: 1 } } }))
 }
 
