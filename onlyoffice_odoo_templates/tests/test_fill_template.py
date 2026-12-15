@@ -1,16 +1,21 @@
 # Copyright (C) 2026 Ascensio System SIA
+import base64
 import datetime
 import io
 import json
+import os
 import re
 import zipfile
 from unittest.mock import MagicMock, patch
+
+from PIL import Image
 
 from odoo.fields import Float
 from odoo.tests import tagged
 from odoo.tests.common import HttpCase
 
 from odoo.addons.onlyoffice_odoo.utils import config_constants, config_utils, jwt_utils
+from odoo.addons.onlyoffice_odoo_templates.controllers.controllers import FORM_PICTURE_MAX_BASE64
 from odoo.addons.onlyoffice_odoo_templates.utils import config_utils as templates_config_utils
 
 # Form keys of the template: plain fields of each type handled by get_fields (html is skipped), then related fields.
@@ -129,6 +134,39 @@ class TestFillTemplateScript(HttpCase):
         partner = self._partner("Jane Doe", lang="en_US", type="invoice")
 
         self.assertEqual(self._fields(self._script(partner))[0], {"lang": "English (US)", "type": "Invoice Address"})
+
+    def test_image_field_gives_its_picture(self):
+        png = (
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        )
+        self.template.field_keys = json.dumps(["image_1920"])
+        partner = self._partner("Jane Doe", image_1920=png)
+
+        self.assertEqual(self._fields(self._script(partner))[0], {"image_1920": png})
+
+    def test_large_picture_is_made_smaller(self):
+        # The Document Server leaves out a picture of 64 KB of base64 or more; noise does not compress.
+        noise = Image.frombytes("RGB", (300, 300), os.urandom(300 * 300 * 3))
+        png = io.BytesIO()
+        noise.save(png, format="PNG")
+        self.template.field_keys = json.dumps(["image_1920"])
+        partner = self._partner("Jane Doe", image_1920=base64.b64encode(png.getvalue()).decode())
+        self.assertGreater(len(partner.image_1920), FORM_PICTURE_MAX_BASE64)
+
+        picture = self._fields(self._script(partner))[0]["image_1920"]
+        self.assertLessEqual(len(picture), FORM_PICTURE_MAX_BASE64)
+        with Image.open(io.BytesIO(base64.b64decode(picture))) as image:
+            self.assertEqual(image.format, "JPEG")
+            self.assertEqual(image.width, image.height)
+
+    def test_svg_picture_is_left_out(self):
+        # The form cannot show an SVG (Odoo keeps an SVG image as it is).
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>'
+        self.template.field_keys = json.dumps(["name", "image_1920"])
+        partner = self._partner("Jane Doe", image_1920=base64.b64encode(svg).decode())
+        self.assertTrue(partner.image_1920)
+
+        self.assertEqual(self._fields(self._script(partner))[0], {"name": "Jane Doe"})
 
     def test_float_without_digits_or_with_the_full_precision(self):
         rate_template = (
