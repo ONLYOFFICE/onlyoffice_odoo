@@ -1,4 +1,6 @@
 # Copyright (C) 2026 Ascensio System SIA
+import base64
+import binascii
 import io
 import json
 import logging
@@ -8,6 +10,7 @@ from datetime import datetime
 from decimal import Decimal
 from urllib.parse import quote
 
+from PIL import Image
 from werkzeug.exceptions import HTTPException
 
 from odoo import http
@@ -17,6 +20,7 @@ from odoo.tools import (
     file_open,
     misc,
 )
+from odoo.tools.mimetypes import guess_mimetype
 
 from odoo.addons.onlyoffice_odoo.controllers.main import OnlyofficeConnector, onlyoffice_request
 from odoo.addons.onlyoffice_odoo.utils import config_utils, file_utils, jwt_utils, url_utils
@@ -73,6 +77,74 @@ def _float_precision(digits, value):
     # The shortest text that gives the float back (repr, as the web client shows it): a fixed number of decimals
     # would print the binary noise (100.005 -> 100.004999999999995). Decimal also counts those of 1e-05.
     return max(0, -Decimal(repr(float(value))).normalize().as_tuple().exponent)
+
+
+# The Document Server leaves out a picture whose base64 data is 64 KB or longer, and fails the whole build just under
+# that size: a picture is sent with at most this many base64 characters.
+FORM_PICTURE_MAX_BASE64 = 60000
+
+
+def _form_picture(content):
+    """Base64 of a picture a PDF form can show, or None if there is none.
+
+    The form shows PNG and JPEG only, and only under FORM_PICTURE_MAX_BASE64. Such a picture is given as it is; any
+    other is converted to PNG, or to a smaller and smaller JPEG while the PNG is too large. Odoo 20 keeps uploaded WebP
+    images as WebP. None for a picture that cannot be converted (SVG, such as the generated avatars, or broken data);
+    other binary data is given as it is.
+    """
+    try:
+        raw = base64.b64decode(content)
+    except (binascii.Error, ValueError):
+        return content
+    mimetype = guess_mimetype(raw)
+    if not mimetype.startswith("image/"):
+        return content
+    if mimetype in ("image/png", "image/jpeg") and len(content) <= FORM_PICTURE_MAX_BASE64:
+        return content
+    if mimetype == "image/svg+xml":
+        return None
+    if mimetype == "image/webp":
+        # Odoo loads only the Pillow readers it needs (BMP, GIF, JPEG, PNG, PPM) and checks for WebP before any Pillow
+        # call, so loading the WebP reader here does not change how Odoo handles images.
+        from PIL import WebPImagePlugin  # noqa: F401, PLC0415  # pylint: disable=import-outside-toplevel,unused-import
+    try:
+        with Image.open(io.BytesIO(raw)) as image:
+            picture = _encode_form_picture(image, try_png=mimetype != "image/jpeg")
+    except (OSError, ValueError) as e:
+        logger.warning("_form_picture - cannot convert %s: %s", mimetype, e)
+        return None
+    if not picture:
+        logger.warning("_form_picture - %s is too large even when made smaller", mimetype)
+    return picture
+
+
+def _encode_form_picture(image, try_png):
+    """Base64 of the image under FORM_PICTURE_MAX_BASE64: as PNG if it fits, else as JPEG, smaller until it fits."""
+
+    def encode(img, image_format, **params):
+        output = io.BytesIO()
+        img.save(output, format=image_format, **params)
+        return base64.b64encode(output.getvalue()).decode()
+
+    if try_png:
+        picture = encode(image, "PNG")
+        if len(picture) <= FORM_PICTURE_MAX_BASE64:
+            return picture
+    if image.mode in ("RGBA", "LA", "PA") or (image.mode == "P" and "transparency" in image.info):
+        # JPEG has no transparency: put the image on white, as the form shows it.
+        rgba = image.convert("RGBA")
+        image = Image.new("RGB", rgba.size, "white")
+        image.paste(rgba, mask=rgba.getchannel("A"))
+    else:
+        image = image.convert("RGB")
+    while True:
+        picture = encode(image, "JPEG", quality=85)
+        if len(picture) <= FORM_PICTURE_MAX_BASE64:
+            return picture
+        width, height = image.size
+        if min(width, height) <= 16:
+            return None
+        image = image.resize((width * 3 // 4, height * 3 // 4), Image.Resampling.LANCZOS)
 
 
 class OnlyofficeTemplate_Connector(http.Controller):
@@ -440,6 +512,7 @@ class OnlyofficeTemplate_Connector(http.Controller):
                             content = data.get("content") if isinstance(data, dict) else data
                             if isinstance(content, bytes):
                                 content = content.decode()
+                            content = content and _form_picture(content)
                             if content:
                                 result[field] = content
                         elif data or field_type in ["integer", "float", "monetary"]:

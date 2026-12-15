@@ -1,16 +1,21 @@
 # Copyright (C) 2026 Ascensio System SIA
+import base64
 import datetime
 import io
 import json
+import os
 import re
 import zipfile
 from unittest.mock import MagicMock, patch
+
+from PIL import Image
 
 from odoo.fields import Float
 from odoo.tests import tagged
 from odoo.tests.common import HttpCase
 
 from odoo.addons.onlyoffice_odoo.utils import config_constants, config_utils, jwt_utils
+from odoo.addons.onlyoffice_odoo_templates.controllers.controllers import FORM_PICTURE_MAX_BASE64
 from odoo.addons.onlyoffice_odoo_templates.utils import config_utils as templates_config_utils
 
 # Form keys of the template: plain fields of each type handled by get_fields (html is skipped), then related fields.
@@ -141,6 +146,41 @@ class TestFillTemplateScript(HttpCase):
         partner = self._partner("Jane Doe", image_1920=png)
 
         self.assertEqual(self._fields(self._script(partner))[0], {"image_1920": png})
+
+    def test_webp_image_field_gives_a_png_picture(self):
+        # Odoo 20 keeps an uploaded WebP image as WebP; the PDF form shows only PNG and JPEG.
+        # A red 2x2 lossless WebP, written out: Pillow may read WebP without being able to write it.
+        webp = "UklGRhwAAABXRUJQVlA4TA8AAAAvAUAAAAcQ/Y/+ByKi/wEA"
+        self.template.field_keys = json.dumps(["image_1920"])
+        partner = self._partner("Jane Doe", image_1920=webp)
+        self.assertEqual(partner.image_1920.mimetype, "image/webp")
+
+        picture = base64.b64decode(self._fields(self._script(partner))[0]["image_1920"])
+        with Image.open(io.BytesIO(picture)) as image:
+            pixel = image.convert("RGB").getpixel((0, 0))
+            self.assertEqual((image.format, image.size, pixel), ("PNG", (2, 2), (255, 0, 0)))
+
+    def test_large_picture_is_made_smaller(self):
+        # The Document Server leaves out a picture of 64 KB of base64 or more; noise does not compress.
+        noise = Image.frombytes("RGB", (300, 300), os.urandom(300 * 300 * 3))
+        png = io.BytesIO()
+        noise.save(png, format="PNG")
+        self.template.field_keys = json.dumps(["image_1920"])
+        partner = self._partner("Jane Doe", image_1920=base64.b64encode(png.getvalue()).decode())
+        self.assertGreater(partner.image_1920.size * 4 / 3, FORM_PICTURE_MAX_BASE64)
+
+        picture = self._fields(self._script(partner))[0]["image_1920"]
+        self.assertLessEqual(len(picture), FORM_PICTURE_MAX_BASE64)
+        with Image.open(io.BytesIO(base64.b64decode(picture))) as image:
+            self.assertEqual(image.format, "JPEG")
+            self.assertEqual(image.width, image.height)
+
+    def test_svg_avatar_is_left_out(self):
+        # Without an image, a partner's avatar is a generated SVG, which the form cannot show.
+        self.template.field_keys = json.dumps(["name", "avatar_128"])
+        partner = self._partner("Jane Doe")
+
+        self.assertEqual(self._fields(self._script(partner))[0], {"name": "Jane Doe"})
 
     def test_float_without_digits_or_with_the_full_precision(self):
         rate_template = (

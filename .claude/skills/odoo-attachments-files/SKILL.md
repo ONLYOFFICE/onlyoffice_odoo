@@ -47,6 +47,10 @@ history relies on).
   Normalize unknown input with `record._fields[name].convert_to_cache(value, record).content`.
 - `read()` returns a binary field as `{"content": <base64>, "size": ..., "filename"?: ...}`; `search_read`-based RPC
   results (e.g. thumbnails sent to JS) have that shape too. Never put a `BinaryValue` in a JSON response.
+- Image fields keep an uploaded WebP image as WebP (the demo employee photos are WebP). The Document Server does not
+  show WebP pictures, nor any picture of 64 KB of base64 or more, so the templates fill converts them (`_form_picture`).
+  Odoo loads only the Pillow readers it needs (BMP, GIF, JPEG, PNG, PPM): `Image.open` of a WebP fails until
+  `PIL.WebPImagePlugin` is imported.
 
 ## Serving file content
 
@@ -78,9 +82,8 @@ Before returning any file:
 
 Formats are data, not code: `onlyoffice_odoo/static/assets/document_formats/onlyoffice-docs-formats.json` (a
 hard-committed copy of `ONLYOFFICE/document-formats`; never edit by hand, update it with `update-assets`). Each entry
-has `name` (extension), `type`
-(`word`/`cell`/`slide`/`pdf`/`diagram`), `actions` (`view`, `edit`, `fill`, ...), `convert` (target extensions) and
-`mime`.
+has `name` (extension), `type` (`word`/`cell`/`slide`/`pdf`/`diagram`), `actions` (`view`, `edit`, `fill`, ...),
+`convert` (target extensions) and `mime`.
 
 - Python: `format_utils.get_supported_formats()` → list of `Format`; `file_utils` wraps it: `get_file_ext(name)`,
   `get_file_type(name)`, `can_view(name)`, `can_edit(name)`, `can_fill_form(name)`, `get_mime_by_ext(ext)`
