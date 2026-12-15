@@ -149,7 +149,7 @@ class TestFillTemplateScript(HttpCase):
 
     def test_webp_image_field_gives_a_png_picture(self):
         # Odoo 20 keeps an uploaded WebP image as WebP; the PDF form shows only PNG and JPEG.
-        # A red 2x2 lossless WebP, written out: Pillow may read WebP without being able to write it.
+        # A red 2x2 lossless WebP, written out: Odoo leaves Pillow without a WebP writer (see _form_picture).
         webp = "UklGRhwAAABXRUJQVlA4TA8AAAAvAUAAAAcQ/Y/+ByKi/wEA"
         self.template.field_keys = json.dumps(["image_1920"])
         partner = self._partner("Jane Doe", image_1920=webp)
