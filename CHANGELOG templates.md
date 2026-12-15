@@ -7,6 +7,7 @@
 - cache template form field keys when loading/editing a template
 - report a failed document generation instead of silently omitting the record
 - cap the generated document's file name so a long record name cannot fail the build
+- a picture of about 45 KB or more was missing from the generated PDF; it is now sent as a smaller JPEG
 
 ## 3.5.2
 
