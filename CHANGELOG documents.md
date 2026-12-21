@@ -7,6 +7,10 @@
 - converting documents to other formats
 - converting "spreadsheet documents" to XLSX format with support for Odoo functions
 
+## Fixed
+
+- converting a spreadsheet whose name has a double quote or a backslash to XLSX failed
+
 ## 4.3.1
 
 ## Added
