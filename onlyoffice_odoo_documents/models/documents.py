@@ -274,8 +274,10 @@ class Document(models.Model):
 
         for field, onlyoffice_field in onlyoffice_fields.items():
             accesses.filtered(
-                lambda access, field=field, onlyoffice_field=onlyoffice_field: onlyoffice_role(access[onlyoffice_field])
-                and access.document_id[field] != rights_before[access.id][field]
+                lambda access, field=field, onlyoffice_field=onlyoffice_field: (
+                    onlyoffice_role(access[onlyoffice_field])
+                    and access.document_id[field] != rights_before[access.id][field]
+                )
             ).write({onlyoffice_field: False})
 
         return result
