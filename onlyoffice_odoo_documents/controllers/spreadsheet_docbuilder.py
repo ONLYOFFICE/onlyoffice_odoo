@@ -402,7 +402,9 @@ class SpreadsheetDocBuilder:
                     "xlsx_base64": xlsx_base64,
                     "patches_json": json.dumps(patches, cls=_DateTimeEncoder),
                     "metadata_json": metadata_json,
-                    "output_filename": output_filename,
+                    # The name of the file inside the Document Builder only: the new document is named after the
+                    # spreadsheet when it is saved, and the spreadsheet name must not get into the script.
+                    "output_filename": "output.xlsx",
                     "_token": oo_security_token,
                 },
             )
@@ -744,7 +746,7 @@ class SpreadsheetDocBuilder:
         script = script.replace("SHEET_NAME_PLACEHOLDER", json.dumps(cache_data["sheet_name"]))
         script = script.replace("CELLS_PLACEHOLDER", cache_data["cells_json"])
         script = script.replace("METADATA_PLACEHOLDER", cache_data["metadata_json"])
-        script = script.replace("OUTPUT_PATH_PLACEHOLDER", f'"{cache_data["output_filename"]}"')
+        script = script.replace("OUTPUT_PATH_PLACEHOLDER", json.dumps(cache_data["output_filename"]))
 
         # Don't delete the cache entry yet — the file-serving route needs it
         return script
@@ -763,7 +765,7 @@ class SpreadsheetDocBuilder:
         script = script.replace("FILE_URL_PLACEHOLDER", f'"{file_url}"')
         script = script.replace("PATCHES_PLACEHOLDER", cache_data["patches_json"])
         script = script.replace("METADATA_PLACEHOLDER", cache_data.get("metadata_json") or "null")
-        script = script.replace("OUTPUT_PATH_PLACEHOLDER", f'"{cache_data["output_filename"]}"')
+        script = script.replace("OUTPUT_PATH_PLACEHOLDER", json.dumps(cache_data["output_filename"]))
 
         # Don't delete the cache entry yet — the file-serving route needs it
         return script
@@ -778,7 +780,7 @@ class SpreadsheetDocBuilder:
         script = script.replace("FILE_URL_PLACEHOLDER", f'"{file_url}"')
         script = script.replace("CELLS_PLACEHOLDER", cache_data.get("cells_json") or "[]")
         script = script.replace("FILTERS_PLACEHOLDER", cache_data.get("filters_json") or "null")
-        return script.replace("OUTPUT_PATH_PLACEHOLDER", f'"{cache_data.get("output_filename") or "frozen.xlsx"}"')
+        return script.replace("OUTPUT_PATH_PLACEHOLDER", json.dumps(cache_data.get("output_filename") or "frozen.xlsx"))
 
     # ── Freeze and share ──────────────────────────────────────────────────────
 
