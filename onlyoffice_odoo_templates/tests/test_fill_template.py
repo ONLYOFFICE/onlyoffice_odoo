@@ -137,9 +137,7 @@ class TestFillTemplateScript(HttpCase):
         self.assertEqual(self._fields(self._script(partner))[0], {"lang": "English (US)", "type": "Invoice Address"})
 
     def test_image_field_gives_its_picture(self):
-        png = (
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
-        )
+        png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
         self.template.field_keys = json.dumps(["image_1920"])
         partner = self._partner("Jane Doe", image_1920=png)
 
