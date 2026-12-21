@@ -139,9 +139,7 @@ class TestFillTemplateScript(HttpCase):
 
     def test_image_field_gives_its_picture(self):
         # A 1x1 PNG; Odoo 20 reads a binary field as {"content": <base64>, ...}.
-        png = (
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
-        )
+        png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
         self.template.field_keys = json.dumps(["image_1920"])
         partner = self._partner("Jane Doe", image_1920=png)
 
