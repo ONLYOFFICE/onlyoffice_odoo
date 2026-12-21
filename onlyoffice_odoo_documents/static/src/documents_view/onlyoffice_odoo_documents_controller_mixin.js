@@ -94,9 +94,8 @@ export const OnlyofficeDocumentsControllerMixin = () => ({
   },
 
   /**
-   * "Способ 2" (see SPREADSHEET_TESTING_GUIDE.md): convert the Odoo
-   * Spreadsheet to an XLSX file where ODOO.* formulas stay alive as
-   * ODOO_* formulas, resolved server-side on demand.
+   * Convert the Odoo Spreadsheet to an XLSX file where ODOO.* formulas stay
+   * alive as ODOO_* formulas, resolved server-side on demand.
    * @param {Object} doc the selected documents.document record
    */
   async convertSpreadsheetViaDocBuilder(doc) {
