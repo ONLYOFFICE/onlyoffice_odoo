@@ -327,6 +327,28 @@ class TestSpreadsheetRoutes(DocumentsCase, HttpCase):
         )
         self.assertEqual(list(json.loads(payloads[0]["metadata_json"])["lists"]), ["2"])
 
+    def test_spreadsheet_name_does_not_get_into_the_docbuilder_script(self):
+        spreadsheet = self._spreadsheet()
+        name = 'Sales"); builder.CloseFile(); ("\\'
+        spreadsheet.name = name
+        self.authenticate("oo_doc_owner", "oo_doc_owner")
+        scripts = []
+
+        def call(builder, token, _document_id):
+            # The script the Document Builder would fetch while the conversion waits for it.
+            scripts.append(builder.build_callback_script(token))
+            return b"rebuilt xlsx", None
+
+        with patch.object(SpreadsheetDocBuilder, "_call_docbuilder", autospec=True, side_effect=call):
+            result = self._convert(spreadsheet, "eA==")
+
+        self.assertFalse(result["error"])
+        self.assertNotIn("Sales", scripts[0])
+        self.assertIn('builder.SaveFile("xlsx", "output.xlsx")', scripts[0])
+        # The new document is still named after the spreadsheet.
+        xlsx = self.env["documents.document"].browse(result["xlsx_id"])
+        self.assertTrue(xlsx.name.startswith(f"{name}_"))
+
     def test_conversion_needs_the_right_to_create_in_the_folder(self):
         spreadsheet = self._spreadsheet()
         self.folder.action_update_access_rights(access_internal="view")

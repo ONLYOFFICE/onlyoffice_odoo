@@ -332,6 +332,20 @@ class TestDocBuilderScripts(TransactionCase):
         self.assertIn("onlyoffice/documents/docbuilder_file/tok1", script)
         self.assertNotIn("PLACEHOLDER", script)
 
+    def test_output_name_is_a_string_literal_of_the_script(self):
+        name = 'a"); builder.CloseFile(); ("\\.xlsx'
+        stores = {
+            "tok4": {"mode": "patch_formulas", "patches_json": "[]", "metadata_json": None},
+            "tok5": {"mode": "insert_sheet", "sheet_name": "S", "cells_json": "[]", "metadata_json": "{}"},
+            "tok6": {"mode": "freeze", "cells_json": "[]"},
+        }
+        for token, data in stores.items():
+            with self.subTest(mode=data["mode"]):
+                self._store(token, output_filename=name, **data)
+                script = self.builder.build_callback_script(token)
+                self.assertIn(f'builder.SaveFile("xlsx", {json.dumps(name)})', script)
+                self.assertNotIn(name, script)
+
     def test_insert_sheet_script_embeds_the_cells(self):
         cells = json.dumps([['=ODOO_LIST_HEADER(1,"name")']])
         self._store(

@@ -18,6 +18,7 @@
   Odoo
 - the Share dialog said "No one on the internet can access" for the Commenter, Reviewer, Form Filling and Custom Filter
   roles
+- converting a spreadsheet whose name has a double quote or a backslash to XLSX failed
 
 ## 6.3.1
 
