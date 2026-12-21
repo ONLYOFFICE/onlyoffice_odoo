@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!--
     Copyright (C) 2026 Data Dance s.r.o.
-    License LGPL-3.0 or later (https://www.gnuorg/licenses/agpl.html).
+    License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0-standalone.html).
 -->
 <odoo>
   <record id="act_report_xml_view_onlyoffice" model="ir.ui.view">
