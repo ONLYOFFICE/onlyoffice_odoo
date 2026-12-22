@@ -13,12 +13,12 @@ A release of an Odoo version = the release branch `<v>.0` moves to a new commit 
 Apps Store reads that branch; there is nothing to upload. Every push to git.onlyoffice.com is mirrored automatically to
 the public `github.com/ONLYOFFICE/onlyoffice_odoo`.
 
-| Odoo | Source branch  | Release branch                   | Version lines (base / documents / templates)  |
-| ---- | -------------- | -------------------------------- | --------------------------------------------- |
-| 17   | `develop`      | `17.0`                           | 4.x / 4.x / 2.x                               |
-| 18   | `feature/18.0` | `18.0`                           | 5.x / 5.x / 3.x                               |
-| 19   | `feature/19.0` | `19.0`                           | 6.x / 6.x / 4.x                               |
-| 20   | `feature/20.0` | `20.0` (create on first release) | agree on the numbers before the first release |
+| Odoo | Source branch  | Release branch                   | Version lines (base / documents / templates) |
+| ---- | -------------- | -------------------------------- | -------------------------------------------- |
+| 17   | `develop`      | `17.0`                           | 7.x / 7.x / 5.x                              |
+| 18   | `feature/18.0` | `18.0`                           | 7.x / 7.x / 5.x                              |
+| 19   | `feature/19.0` | `19.0`                           | 7.x / 7.x / 5.x                              |
+| 20   | `feature/20.0` | `20.0` (create on first release) | 7.x / 7.x / 5.x                              |
 
 Read the current numbers from the manifests and `CHANGELOG*.md`; the table only shows the lines.
 
