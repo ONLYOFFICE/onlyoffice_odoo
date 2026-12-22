@@ -50,13 +50,16 @@
         </i>
         <span>Create with ONLYOFFICE</span>
       </DropdownItem>
-      <button
-        type="button"
-        class="btn btn-link dropdown-item o_documents_kanban_onlyoffice_odoo_documents"
-        t-on-click.stop.prevent="() => this.onClickConvert()"
+      <DropdownItem
+        tag="'button'"
+        class="'btn btn-link o_documents_kanban_onlyoffice_odoo_documents'"
+        onSelected="() => this.onClickConvert()"
       >
-        Convert with ONLYOFFICE
-      </button>
+        <i class="me-2">
+          <t t-call="onlyoffice_odoo_documents.OnlyofficeIcon" />
+        </i>
+        <span>Convert with ONLYOFFICE</span>
+      </DropdownItem>
     </xpath>
   </t>
 </templates>

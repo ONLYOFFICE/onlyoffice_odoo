@@ -21,6 +21,8 @@
 - the Share dialog said "No one on the internet can access" for the Commenter, Reviewer, Form Filling and Custom Filter
   roles
 - converting a spreadsheet whose name has a double quote or a backslash to XLSX failed
+- the "Convert with ONLYOFFICE" item of the New menu had no icon, no hover highlight and no keyboard navigation, and did
+  not close the menu
 
 ## 6.3.1
 
