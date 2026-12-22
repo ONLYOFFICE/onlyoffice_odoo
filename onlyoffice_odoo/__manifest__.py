@@ -8,7 +8,7 @@
     "author": "ONLYOFFICE",
     "website": "https://www.onlyoffice.com/office-for-odoo?utm_source=odoo_market",
     "category": "Productivity",
-    "version": "17.0.4.4.0",
+    "version": "17.0.7.0.0",
     "license": "LGPL-3",
     "development_status": "Production/Stable",
     "maintainers": ["ONLYOFFICE"],
