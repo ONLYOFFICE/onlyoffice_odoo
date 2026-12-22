@@ -1,6 +1,6 @@
 # Change Log
 
-## Unreleased
+## 7.0.0
 
 ## Fixed
 
