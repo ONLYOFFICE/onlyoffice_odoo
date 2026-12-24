@@ -1,19 +1,18 @@
 # Copyright (C) 2026 Ascensio System SIA
 # Copyright (C) 2026 Data Dance s.r.o.
-# License LGPL-3.0 or later (https://www.gnuorg/licenses/agpl.html).
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0-standalone.html).
 
 import base64
 import json
 import logging
 import os
-import time
 
 from odoo import _, api, fields, models, tools
 from odoo.exceptions import UserError
 
-from odoo.addons.onlyoffice_odoo.controllers.controllers import onlyoffice_request
-from odoo.addons.onlyoffice_odoo.utils import config_utils, file_utils, jwt_utils, url_utils
-from odoo.addons.onlyoffice_odoo_templates.utils import pdf_utils
+from odoo.addons.onlyoffice_odoo.controllers.main import onlyoffice_request
+from odoo.addons.onlyoffice_odoo.utils import config_utils, conversion_utils, file_utils, jwt_utils, url_utils
+from odoo.addons.onlyoffice_odoo_templates.utils import keys_utils, pdf_utils
 
 logger = logging.getLogger(__name__)
 
@@ -30,9 +29,16 @@ class OnlyOfficeTemplate(models.Model):
         string="Technical model name", compute="_compute_template_model_fields", store=True
     )
     file = fields.Binary(string="Upload an existing template")
-    hide_file_field = fields.Boolean(string="Hide File Field", default=False)
+    hide_file_field = fields.Boolean(string="Hide File Field", default=False)  # pylint: disable=attribute-string-redundant
     attachment_id = fields.Many2one("ir.attachment", readonly=True)
     mimetype = fields.Char(default="application/pdf")
+    # Cached PDF Form field keys for the template PDF, stored as a JSON list.
+    # The keys depend only on the attachment contents (not on the records
+    # being filled), so they are eagerly (re)computed and cached here whenever
+    # the underlying PDF changes -- see IrAttachment.write/create overrides in
+    # ir_attachment.py, which call ``_update_field_keys`` below. This avoids
+    # an extra synchronous docbuilder round-trip on every fill.
+    field_keys = fields.Text(string="Cached form field keys", readonly=True, copy=False)
     report_id = fields.Many2one("ir.actions.report", string="Related Report", copy=False)
 
     @api.onchange("name")
@@ -61,25 +67,26 @@ class OnlyOfficeTemplate(models.Model):
             self.file = False
 
             if not is_pdf_form:
-                self.env.cr.commit()
+                self.env.cr.commit()  # pylint: disable=invalid-commit
                 converted_result = self._convert_to_form(self.attachment_id)
                 if converted_result.get("error"):
                     self.attachment_id.write({"datas": old_datas})
-                    self.env.cr.commit()
+                    self.env.cr.commit()  # pylint: disable=invalid-commit
                     raise UserError(converted_result.get("message"))
                 if converted_result.get("fileUrl"):
                     try:
                         response = onlyoffice_request(
                             url=converted_result["fileUrl"],
                             method="get",
+                            env=self.env,
                         )
                         new_datas = base64.b64encode(response.content)
                         self.attachment_id.write({"datas": new_datas})
-                        self.env.cr.commit()
+                        self.env.cr.commit()  # pylint: disable=invalid-commit
                     except Exception as e:
                         logger.error("Failed to download and update PDF form: %s", str(e))
                         self.attachment_id.write({"datas": old_datas})
-                        self.env.cr.commit()
+                        self.env.cr.commit()  # pylint: disable=invalid-commit
                         raise UserError(_("Failed to download converted PDF form")) from e
 
     @api.model
@@ -101,7 +108,7 @@ class OnlyOfficeTemplate(models.Model):
                     logger.error("Failed to process template %s: %s", file_info["path"], str(e))
                     continue
 
-                self.create(
+                self.with_context(skip_field_keys_refresh=True).create(
                     {
                         "name": name,
                         "template_model_id": model.id,
@@ -117,19 +124,14 @@ class OnlyOfficeTemplate(models.Model):
 
             url = self._context.get("url", None)
             if isinstance(url, str) and url.startswith(("http://", "https://")) and url.endswith(".pdf"):
+                # A form of the gallery: the address comes from the browser, only the files of the gallery are taken.
                 try:
-                    response = onlyoffice_request(
-                        url=url,
-                        method="get",
-                    )
-
-                    file_content = response.content
-                    vals_copy["file"] = base64.b64encode(file_content)
+                    vals_copy["file"] = base64.b64encode(url_utils.download_form_file(url, self.env))
                 except Exception as e:
                     raise UserError(_("Failed to download form")) from e
 
             is_pdf_form = None
-            if "file" in vals_copy and vals_copy["file"]:
+            if vals_copy.get("file"):
                 try:
                     decode_file = base64.b64decode(vals_copy["file"])
                     is_pdf_form = pdf_utils.is_pdf_form(decode_file)
@@ -176,7 +178,7 @@ class OnlyOfficeTemplate(models.Model):
                 if converted_result.get("error"):
                     attachment.unlink()
                     record.unlink()
-                    super().unlink([record.id])
+                    super().unlink()
                     self.env.cr.commit()
                     raise UserError(converted_result.get("message"))
                 if converted_result.get("fileUrl"):
@@ -184,6 +186,7 @@ class OnlyOfficeTemplate(models.Model):
                         response = onlyoffice_request(
                             url=converted_result["fileUrl"],
                             method="get",
+                            env=self.env,
                         )
                         new_datas = base64.b64encode(response.content)
                         attachment.write({"datas": new_datas, "mimetype": vals_copy.get("mimetype")})
@@ -192,7 +195,7 @@ class OnlyOfficeTemplate(models.Model):
                         logger.error("Failed to download and update PDF form: %s", str(e))
                         attachment.unlink()
                         record.unlink()
-                        super().unlink([record.id])
+                        super().unlink()
                         self.env.cr.commit()
                         raise UserError("Failed to download converted PDF form") from e
 
@@ -215,58 +218,71 @@ class OnlyOfficeTemplate(models.Model):
             oo_security_token.decode("utf-8") if isinstance(oo_security_token, bytes) else oo_security_token
         )
 
-        key = int(time.time())
-        conversion_url = os.path.join(docserver_url, "converter", f"?shardkey={key}")
-
-        payload = {
-            "url": f"{odoo_url}onlyoffice/template/download/{attachment.id}?oo_security_token={oo_security_token}",
-            "key": key,
-            "filetype": "pdf",
-            "outputtype": "pdf",
-            "pdf": {
-                "form": True,
-            },
-        }
-
-        headers = {
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        }
-
-        if bool(jwt_secret):
-            payload = {"payload": payload}
-            token = jwt_utils.encode_payload(self.env, payload, jwt_secret)
-            headers[jwt_header] = "Bearer " + token
-            payload["token"] = token
+        source_url = f"{odoo_url}onlyoffice/template/download/{attachment.id}?oo_security_token={oo_security_token}"
+        body_json = conversion_utils.build_conversion_body(
+            source_url, "pdf", "pdf", extra_options={"pdf": {"form": True}}
+        )
+        conversion_url = os.path.join(docserver_url, "converter", f"?shardkey={body_json['key']}")
+        body_json, headers = conversion_utils.sign_conversion_request(self.env, body_json, jwt_secret, jwt_header)
 
         try:
             response = onlyoffice_request(
                 url=conversion_url,
                 method="post",
                 opts={
-                    "data": json.dumps(payload),
+                    "data": json.dumps(body_json),
                     "headers": headers,
                 },
+                env=self.env,
             )
-            if response.status_code == 200:
-                response_json = response.json()
-                if "error" in response_json:
-                    return {
-                        "error": response_json.get("error"),
-                        "message": self._get_conversion_error_message(response_json.get("error")),
-                    }
-                else:
-                    return response_json
-            else:
-                return {
-                    "error": response.status_code,
-                    "message": f"Document conversion service returned status {response.status_code}",
-                }
         except Exception:
             return {
                 "error": 1,
                 "message": "Document conversion service cannot be reached",
             }
+
+        return conversion_utils.parse_conversion_response(response)
+
+    def _update_field_keys(self, attachment=None):
+        """Refresh the cached OFORM field keys for this template.
+
+        Called by ``IrAttachment.create``/``write`` (see ir_attachment.py)
+        whenever the template's PDF attachment is created or its content
+        changes -- covers new uploads, re-uploads, form conversion, and
+        ONLYOFFICE editor saves. Only PDF forms have fillable fields, so a
+        non-form PDF simply clears the cache instead of querying docbuilder.
+        """
+        self.ensure_one()
+        attachment = attachment or self.attachment_id
+        if not attachment or not attachment.datas:
+            self.sudo().write({"field_keys": False})
+            return
+
+        try:
+            content = base64.b64decode(attachment.datas)
+        except Exception as e:
+            logger.warning("_update_field_keys - invalid attachment data for template %s: %s", self.id, str(e))
+            self.sudo().write({"field_keys": False})
+            return
+
+        if not pdf_utils.is_pdf_form(content):
+            self.sudo().write({"field_keys": False})
+            return
+
+        try:
+            keys = self._fetch_field_keys(attachment.id)
+            self.sudo().write({"field_keys": json.dumps(keys)})
+            logger.info("_update_field_keys - cached %s keys for template %s", len(keys), self.id)
+        except Exception as e:
+            logger.warning("_update_field_keys - failed to fetch keys for template %s: %s", self.id, str(e))
+
+    def _fetch_field_keys(self, attachment_id):
+        internal_jwt_secret = config_utils.get_internal_jwt_secret(self.env)
+        oo_security_token = jwt_utils.encode_payload(self.env, {"id": self.env.user.id}, internal_jwt_secret)
+        oo_security_token = (
+            oo_security_token.decode("utf-8") if isinstance(oo_security_token, bytes) else oo_security_token
+        )
+        return keys_utils.fetch_field_keys(self.env, attachment_id, oo_security_token)
 
     def _get_conversion_error_message(self, error_code):
         error_dictionary = {
@@ -345,19 +361,21 @@ class OnlyOfficeTemplate(models.Model):
         """
         If the module was uninstalled and reinstalled, its model id may have changed.
         Update the model id in the template record
+
+        Only a user who may change the template relinks it: the editor calls this for everybody who opens the
+        template. The model is the one the template was made for, the one given only when it has none stored.
         """
         if not template_model_id or not model:
             return
 
-        model_id = self.sudo().env["ir.model"].search([("model", "=", model)]).id
-        if not model_id:
+        record = self.env["onlyoffice.odoo.templates"].browse(template_model_id).exists()
+        if not record or not record.has_access("write"):
             return
 
-        record = self.sudo().env["onlyoffice.odoo.templates"].browse(template_model_id)
-        if not record:
-            return
-
-        if record.template_model_id != model_id:
+        model_id = (
+            self.env["ir.model"].sudo().search([("model", "=", record.template_model_model or model)], limit=1).id
+        )
+        if model_id and record.template_model_id.id != model_id:
             record.template_model_id = model_id
         return
 

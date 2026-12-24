@@ -3,6 +3,8 @@
 from odoo import Command, _, api, fields, models
 from odoo.exceptions import ValidationError
 
+from .onlyoffice_odoo_documents import onlyoffice_role
+
 
 class DocumentsSharing(models.TransientModel):
     _inherit = "documents.sharing"
@@ -33,6 +35,37 @@ class DocumentsSharing(models.TransientModel):
 
             record.oo_file_extension = file_extension or ""
 
+    @api.depends("access_internal", "document_ids")
+    def _compute_access_internal_help(self):
+        super()._compute_access_internal_help()
+        for record in self:
+            role_help = record._get_custom_role_help(record.access_internal)
+            if role_help:
+                record.access_internal_help = role_help
+
+    @api.depends("access_via_link", "document_ids")
+    def _compute_access_via_link_help(self):
+        super()._compute_access_via_link_help()
+        for record in self:
+            role_help = record._get_custom_role_help(record.access_via_link)
+            if role_help:
+                record.access_via_link_help = role_help
+
+    def _get_custom_role_help(self, role):
+        """Return the caption of an ONLYOFFICE role, or None for an Odoo role.
+
+        Odoo shows the caption of 'none' for every role it does not know.
+        """
+        if not role:
+            return None
+        role_helps = {
+            "commenter": _("Can view and add comments."),
+            "reviewer": _("Can view and suggest changes in review mode."),
+            "form_filling": _("Can only fill in form fields."),
+            "custom_filter": _("Can edit. Filters they apply are not shown to others."),
+        }
+        return role_helps.get(role.removeprefix(self.WRITE_VALUE_PREFIX))
+
     CUSTOM_ROLES = [
         ("commenter", "Commenter"),
         ("reviewer", "Reviewer"),
@@ -57,7 +90,8 @@ class DocumentsSharing(models.TransientModel):
         doc_id = self.document_ids[0].id
         original_user_roles = {}
         for access_user in self.env["onlyoffice.odoo.documents.access.user"].search([("document_id", "=", doc_id)]):
-            original_user_roles[access_user.user_id] = access_user.role
+            if onlyoffice_role(access_user.role):
+                original_user_roles[access_user.user_id] = access_user.role
 
         standard_accesses = self.env["documents.access"].search([("document_id", "=", doc_id)])
         for std_access in standard_accesses:
@@ -65,10 +99,12 @@ class DocumentsSharing(models.TransientModel):
                 original_user_roles[std_access.partner_id] = std_access.role
 
         modified_custom_or_standard_access = self.share_access_ids.filtered(
-            lambda a: not a.role.startswith(self.WRITE_VALUE_PREFIX)
-            and not a.is_deleted
-            and (self._is_custom_role(a.role) or a.role in ["view", "edit"])
-            and original_user_roles.get(a.partner_id) != a.role
+            lambda a: (
+                not a.role.startswith(self.WRITE_VALUE_PREFIX)
+                and not a.is_deleted
+                and (self._is_custom_role(a.role) or a.role in ["view", "edit"])
+                and original_user_roles.get(a.partner_id) != a.role
+            )
         )
 
         if modified_custom_or_standard_access:
@@ -121,43 +157,17 @@ class DocumentsSharing(models.TransientModel):
         if not self._is_custom_role(self.invite_role):
             return super().action_invite_members()
 
-        if not self.invite_partner_ids:
-            params = {
-                "title": _("No partners"),
-                "message": "",
-                "type": "warning",
-            }
-        elif self.invite_partner_ids.filtered(lambda p: not p.email):
-            params = {
-                "title": _("Some emails are missing"),
-                "message": _("Please fill in the missing email addresses."),
-                "type": "warning",
-            }
-        else:
-            self.document_ids.action_update_access_rights(
-                partners={partner: (self.invite_role, None) for partner in self.invite_partner_ids},
-                no_propagation=not self.is_folder_only,
-            )
-
-            if self.invite_notify:
-                share_template = self.env.ref("documents.mail_template_document_share", raise_if_not_found=False)
-                if share_template:
-                    share_template.with_context(
-                        documents=self.document_ids, message=self.invite_notify_message or ""
-                    ).send_mail_batch(self.invite_partner_ids.ids)
-
-            params = {
-                "title": _("Successfully Shared"),
-                "message": (
-                    _("%s members added.", len(self.invite_partner_ids))
-                    if len(self.invite_partner_ids) > 1
-                    else _("Member added.")
-                ),
-                "type": "success",
-                "next": self.action_open(self.document_ids.ids),
-            }
-
-        return {"type": "ir.actions.client", "tag": "display_notification", "params": params}
+        # Odoo invites with the standard equivalent of the custom role (and mails the links to the files),
+        # action_update_access_rights keeps the custom one.
+        custom_role = self.invite_role
+        self.invite_role = self.document_ids._convert_custom_role_to_standard(custom_role)
+        try:
+            return super(
+                DocumentsSharing, self.with_context(onlyoffice_invite_role=custom_role)
+            ).action_invite_members()
+        finally:
+            # Odoo may only warn (no partners, an email missing): the dialog stays open with the role chosen.
+            self.invite_role = custom_role
 
     def _get_allowed_roles_for_extension(self, ext):
         return self.ROLES_BY_EXTENSION.get(ext.lower() if ext else "", [])
@@ -227,18 +237,18 @@ class DocumentsSharing(models.TransientModel):
             for doc in documents
         }
 
-        # Load custom roles
+        # Load custom roles: only of the members of the document in Odoo. An invitation expired, or removed (by the
+        # autovacuum of expired ones, or from a folder), gives nothing in Odoo, nor its ONLYOFFICE role; a role of Odoo
+        # left in the rows by an older version is not one.
         onlyoffice_access_by_partner = {}
         for doc in documents:
+            members = self._filtered_relevant_access(doc).partner_id
             onlyoffice_user_accesses = self.env["onlyoffice.odoo.documents.access.user"].search(
                 [("document_id", "=", doc.id)]
             )
             for access in onlyoffice_user_accesses:
-                if access.user_id:
-                    if doc not in onlyoffice_access_by_partner:
-                        onlyoffice_access_by_partner[doc] = {}
-                    onlyoffice_access_by_partner[doc][access.user_id] = access.role
-                    all_partners |= access.user_id
+                if access.user_id in members and onlyoffice_role(access.role):
+                    onlyoffice_access_by_partner.setdefault(doc, {})[access.user_id] = access.role
 
         # Combine standard and custom roles
         for doc, custom_accesses in onlyoffice_access_by_partner.items():
@@ -283,7 +293,7 @@ class DocumentsSharing(models.TransientModel):
                 onlyoffice_access = self.env["onlyoffice.odoo.documents.access"].search(
                     [("document_id", "=", doc.id)], limit=1
                 )
-                if onlyoffice_access and onlyoffice_access[custom_field]:
+                if onlyoffice_role(onlyoffice_access[custom_field]):
                     onlyoffice_values.append(onlyoffice_access[custom_field])
                 else:
                     # If no record - use standard value from documents

@@ -1,29 +1,34 @@
 # Copyright (C) 2026 Ascensio System SIA
 import base64
-import codecs
+import binascii
 import io
 import json
 import logging
 import re
 import zipfile
 from datetime import datetime
+from decimal import Decimal
 from urllib.parse import quote
 
+from PIL import Image
+
 from odoo import http
-from odoo.http import request
+from odoo.http import content_disposition, request
 from odoo.tools import (
     file_open,
     misc,
 )
+from odoo.tools.mimetypes import guess_mimetype
 
-from odoo.addons.onlyoffice_odoo.controllers.controllers import Onlyoffice_Connector, onlyoffice_request
+from odoo.addons.onlyoffice_odoo.controllers.main import OnlyofficeConnector, onlyoffice_request
 from odoo.addons.onlyoffice_odoo.utils import config_utils, file_utils, jwt_utils, url_utils
 from odoo.addons.onlyoffice_odoo_templates.utils import config_utils as templates_config_utils
+from odoo.addons.onlyoffice_odoo_templates.utils import keys_utils
 
 logger = logging.getLogger(__name__)
 
 
-class Onlyoffice_Inherited_Connector(Onlyoffice_Connector):
+class Onlyoffice_Inherited_Connector(OnlyofficeConnector):
     @http.route("/onlyoffice/template/template_content/<string:path>", auth="public")
     def get_template_content(self, path):
         try:
@@ -61,6 +66,81 @@ class Onlyoffice_Inherited_Connector(Onlyoffice_Connector):
         return prepare_editor_values
 
 
+def _float_precision(digits, value):
+    """Decimals of a float as Odoo shows it: those of its digits, two without digits, all of them for digits=0."""
+    if digits is None:
+        return 2
+    if digits:
+        return digits[1]
+    # The shortest text that gives the float back (repr, as the web client shows it): a fixed number of decimals
+    # would print the binary noise (100.005 -> 100.004999999999995). Decimal also counts those of 1e-05.
+    return max(0, -Decimal(repr(float(value))).normalize().as_tuple().exponent)
+
+
+# The Document Server leaves out a picture whose base64 data is 64 KB or longer, and fails the whole build just under
+# that size: a picture is sent with at most this many base64 characters.
+FORM_PICTURE_MAX_BASE64 = 60000
+
+
+def _form_picture(content):
+    """Base64 of a picture a PDF form can show, or None if there is none.
+
+    The form shows PNG and JPEG only, and only under FORM_PICTURE_MAX_BASE64. Such a picture is given as it is; any
+    other is converted to PNG, or to a smaller and smaller JPEG while the PNG is too large. None for a picture that
+    cannot be converted (SVG, such as the generated avatars, or broken data); other binary data is given as it is.
+    """
+    try:
+        raw = base64.b64decode(content)
+    except (binascii.Error, ValueError):
+        return content
+    mimetype = guess_mimetype(raw)
+    if not mimetype.startswith("image/"):
+        return content
+    if mimetype in ("image/png", "image/jpeg") and len(content) <= FORM_PICTURE_MAX_BASE64:
+        return content
+    if mimetype == "image/svg+xml":
+        return None
+    try:
+        with Image.open(io.BytesIO(raw)) as image:
+            picture = _encode_form_picture(image, try_png=mimetype != "image/jpeg")
+    except (OSError, ValueError) as e:
+        logger.warning("_form_picture - cannot convert %s: %s", mimetype, e)
+        return None
+    if not picture:
+        logger.warning("_form_picture - %s is too large even when made smaller", mimetype)
+    return picture
+
+
+def _encode_form_picture(image, try_png):
+    """Base64 of the image under FORM_PICTURE_MAX_BASE64: as PNG if it fits, else as JPEG, smaller until it fits."""
+
+    def encode(img, image_format, **params):
+        output = io.BytesIO()
+        img.save(output, format=image_format, **params)
+        return base64.b64encode(output.getvalue()).decode()
+
+    if try_png:
+        picture = encode(image, "PNG")
+        if len(picture) <= FORM_PICTURE_MAX_BASE64:
+            return picture
+    if image.mode in ("RGBA", "LA", "PA") or (image.mode == "P" and "transparency" in image.info):
+        # JPEG has no transparency: put the image on white, as the form shows it.
+        rgba = image.convert("RGBA")
+        image = Image.new("RGB", rgba.size, "white")
+        image.paste(rgba, mask=rgba.getchannel("A"))
+    else:
+        image = image.convert("RGB")
+    while True:
+        picture = encode(image, "JPEG", quality=85)
+        if len(picture) <= FORM_PICTURE_MAX_BASE64:
+            return picture
+        width, height = image.size
+        if min(width, height) <= 16:
+            return None
+        # Image.LANCZOS: Odoo 17 may run Pillow 9.0, which has no Image.Resampling.
+        image = image.resize((width * 3 // 4, height * 3 // 4), Image.LANCZOS)
+
+
 class OnlyofficeTemplate_Connector(http.Controller):
     @http.route("/onlyoffice/template/fill", auth="user", type="http")
     def main(self, template_id, record_ids):
@@ -72,17 +152,14 @@ class OnlyofficeTemplate_Connector(http.Controller):
             templates = self.fill_template(oo_security_token, record_ids, template_id)
             if len(templates) == 1:
                 url = next(iter(templates.values()))
-                filename = next(iter(templates))
-                filename = filename.encode("ascii", "ignore").decode("ascii")
-                if not filename:
-                    filename = "document.pdf"
-                response = onlyoffice_request(url=quote(url, safe="/:?=&"), method="get")
+                filename = next(iter(templates)) or "document.pdf"
+                response = onlyoffice_request(url=quote(url, safe="/:?=&"), method="get", env=request.env)
                 if response.status_code == 200:
                     headers = [
                         ("Content-Type", "application/pdf"),
                         ("X-Content-Type-Options", "nosniff"),
                         ("Content-Length", str(len(response.content))),
-                        ("Content-Disposition", f'attachment; filename="{filename}"'),
+                        ("Content-Disposition", content_disposition(filename)),
                     ]
                     logger.info("GET /onlyoffice/template/fill - returning single PDF: %s", filename)
                     return request.make_response(response.content, headers)
@@ -95,7 +172,8 @@ class OnlyofficeTemplate_Connector(http.Controller):
                 stream = io.BytesIO()
                 with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as archive:
                     for filename, url in templates.items():
-                        response = onlyoffice_request(url=url, method="get")
+                        # The Document Server gives the names in the URLs as they are: "#" would cut the path.
+                        response = onlyoffice_request(url=quote(url, safe="/:?=&"), method="get", env=request.env)
                         if response.status_code == 200:
                             archive.writestr(filename, response.content)
                         else:
@@ -110,7 +188,7 @@ class OnlyofficeTemplate_Connector(http.Controller):
                 headers = [
                     ("Content-Type", "application/zip"),
                     ("X-Content-Type-Options", "nosniff"),
-                    ("Content-Length", str(len(response.content))),
+                    ("Content-Length", str(len(content))),
                     ("Content-Disposition", f'attachment; filename="{filename}"'),
                 ]
                 logger.info("GET /onlyoffice/template/fill - returning ZIP: %s", filename)
@@ -156,6 +234,7 @@ class OnlyofficeTemplate_Connector(http.Controller):
                         "json": docbuilder_payload,
                         "headers": docbuilder_headers,
                     },
+                    env=request.env,
                 )
             else:
                 docbuilder_response = onlyoffice_request(
@@ -164,6 +243,7 @@ class OnlyofficeTemplate_Connector(http.Controller):
                     opts={
                         "json": docbuilder_payload,
                     },
+                    env=request.env,
                 )
             docbuilder_json = docbuilder_response.json()
             if docbuilder_json.get("error"):
@@ -221,7 +301,9 @@ class OnlyofficeTemplate_Connector(http.Controller):
             with file_open("onlyoffice_odoo_templates/controllers/fill_template.docbuilder", "r") as f:
                 docbuilder_script_content = f.read()
 
-            keys = self.get_keys(attachment_id, oo_security_token)
+            keys = self._get_cached_keys(template, oo_security_token)
+            # The Document Server returns the files by name: two records with one name would give one file.
+            used_names = set()
             logger.info(
                 "GET /onlyoffice/template/callback/docbuilder/fill_template - got %s keys", len(keys) if keys else 0
             )
@@ -238,7 +320,19 @@ class OnlyofficeTemplate_Connector(http.Controller):
                 record = self.get_record(model, record_id, user)
                 record_name = getattr(record, "display_name", getattr(record, "name", str(record_id)))
                 template_name = getattr(template, "display_name", getattr(template, "name", "Filled Template"))
-                filename = re.sub(r"[<>:'/\\|?*\x00-\x1f]", " ", f"{template_name} - {record_name}")
+                # The name goes into a "..." string literal of the docbuilder script: the double quote must go too.
+                filename = re.sub(r"[<>:'\"/\\|?*\x00-\x1f]", " ", f"{template_name} - {record_name}")
+                # A record's display name can be a paragraph, and the name built from
+                # it then overruns the filesystem's 255-byte limit. The Document
+                # Server fails to save the file and reports only "Document generation
+                # error", which points nowhere near the cause: the same template
+                # renders fine for a record with a shorter name, and the same record
+                # fails on every template.
+                filename = " ".join(filename.split())[:120].strip()
+                if filename.casefold() in used_names:
+                    suffix = f" ({record_id})"
+                    filename = filename[: 120 - len(suffix)].strip() + suffix
+                used_names.add(filename.casefold())
 
                 editable_form_fields = templates_config_utils.get_editable_form_fields(http.request.env)
                 if editable_form_fields:
@@ -264,58 +358,35 @@ class OnlyofficeTemplate_Connector(http.Controller):
             logger.warning(e)
             return request.not_found()
 
+    def _get_cached_keys(self, template, oo_security_token):
+        """Return the template's PDF Form field keys.
+
+        The keys are eagerly computed and cached on ``template.field_keys``
+        whenever the underlying PDF changes -- see the ``IrAttachment``
+        create/write overrides in ``onlyoffice_odoo_templates.models.ir_attachment``,
+        which call ``OnlyOfficeTemplate._update_field_keys``. This method just
+        reads that cache, falling back to an on-demand docbuilder round-trip
+        only if it is empty or corrupt (e.g. a template created before this
+        caching was introduced).
+        """
+        if template.field_keys:
+            try:
+                logger.info("_get_cached_keys - cache hit for template %s", template.id)
+                return json.loads(template.field_keys)
+            except (ValueError, TypeError):
+                logger.warning("_get_cached_keys - corrupt cache for template %s, recomputing", template.id)
+
+        keys = self.get_keys(template.attachment_id.id, oo_security_token)
+        template.sudo().write({"field_keys": json.dumps(keys)})
+        logger.info("_get_cached_keys - cache refreshed for template %s", template.id)
+        return keys
+
     def get_keys(self, attachment_id, oo_security_token):
         logger.info("get_keys - attachment: %s", attachment_id)
-        docserver_url = config_utils.get_doc_server_public_url(request.env)
-        docserver_url = url_utils.replace_public_url_to_internal(request.env, docserver_url)
-        docbuilder_url = f"{docserver_url}docbuilder"
-        jwt_header = config_utils.get_jwt_header(request.env)
-        jwt_secret = config_utils.get_jwt_secret(request.env)
-        odoo_url = config_utils.get_base_or_odoo_url(request.env)
-
-        docbuilder_headers = {"Content-Type": "application/json", "Accept": "application/json"}
-        docbuilder_callback_url = f"{odoo_url}onlyoffice/template/callback/docbuilder/get_keys?attachment_id={attachment_id}&oo_security_token={oo_security_token}"  # noqa: E501
-        docbuilder_payload = {"async": False, "url": docbuilder_callback_url}
-
-        if jwt_secret:
-            docbuilder_payload["token"] = jwt_utils.encode_payload(request.env, docbuilder_payload, jwt_secret)
-            docbuilder_headers[jwt_header] = "Bearer " + jwt_utils.encode_payload(
-                request.env, {"payload": docbuilder_payload}, jwt_secret
-            )
-
         try:
-            if jwt_secret:
-                docbuilder_response = onlyoffice_request(
-                    url=docbuilder_url,
-                    method="post",
-                    opts={
-                        "json": docbuilder_payload,
-                        "headers": docbuilder_headers,
-                    },
-                )
-            else:
-                docbuilder_response = onlyoffice_request(
-                    url=docbuilder_url,
-                    method="post",
-                    opts={
-                        "json": docbuilder_payload,
-                    },
-                )
-            docbuilder_json = docbuilder_response.json()
-            if docbuilder_json.get("error"):
-                e = self.get_docbuilder_error(docbuilder_json.get("error"))
-                raise Exception(e)
-
-            urls = docbuilder_json.get("urls")
-            keys_url = urls.get("keys.txt")
-            keys_response = onlyoffice_request(
-                url=keys_url,
-                method="get",
-            )
-            response_content = codecs.decode(keys_response.content, "utf-8-sig")
-
+            keys = keys_utils.fetch_field_keys(request.env, attachment_id, oo_security_token)
             logger.info("get_keys - success")
-            return json.loads(response_content)
+            return keys
         except Exception as e:
             logger.warning("get_keys - error: %s", str(e))
             raise
@@ -431,15 +502,15 @@ class OnlyofficeTemplate_Connector(http.Controller):
                             result[field] = str(data[1])
                         elif field_type == "binary" and isinstance(data, bytes):
                             img = re.search(r"'(.*?)'", str(data))
-                            if img:
-                                result[field] = img.group(1)
+                            picture = img and _form_picture(img.group(1))
+                            if picture:
+                                result[field] = picture
                         elif data or field_type in ["integer", "float", "monetary"]:
                             if field_type in ["char", "text"]:
                                 result[field] = str(data)
                             elif field_type == "float":
                                 lang = request.env["res.lang"].sudo().search([("code", "=", user.lang)], limit=1)
-                                digits = record._fields[field].get_digits(request.env)
-                                precision = digits[1] if digits else 2
+                                precision = _float_precision(record._fields[field].get_digits(request.env), data)
                                 result[field] = lang.format(percent=f"%.{precision}f", value=data)
                             elif field_type == "integer":
                                 lang = request.env["res.lang"].sudo().search([("code", "=", user.lang)], limit=1)
@@ -459,11 +530,11 @@ class OnlyofficeTemplate_Connector(http.Controller):
                                     env=request.env, value=data, tz=user.tz or "GMT", lang_code=user.lang
                                 )
                             elif field_type == "selection":
-                                selection = record._fields[field].selection
-                                if isinstance(selection, list):
-                                    result[field] = str(dict(selection).get(data))
-                                else:
-                                    result[field] = str(data)
+                                # As Odoo shows it: the label (translated), whether a list or a method gives them.
+                                labels = record._fields[field]._description_selection(
+                                    record.with_context(lang=user.lang).env
+                                )
+                                result[field] = str(dict(labels).get(data, data))
                 except Exception as e:
                     logger.warning(e)
                     continue
@@ -496,14 +567,14 @@ class OnlyofficeTemplate_Connector(http.Controller):
         logger.info("get_user_from_token - user: %s", user.name)
         return user
 
-    @http.route("/onlyoffice/template/documents/check", auth="user", type="json")
+    @http.route("/onlyoffice/template/documents/check", auth="user", type="jsonrpc")
     def check_documents_module(self):
         """Check if the documents module is installed."""
         return bool(
             request.env["ir.module.module"].sudo().search([("name", "=", "documents"), ("state", "=", "installed")])
         )
 
-    @http.route("/onlyoffice/template/documents/folders", auth="user", type="json")
+    @http.route("/onlyoffice/template/documents/folders", auth="user", type="jsonrpc")
     def get_documents_folders(self):
         """Get folders available to the current user from the Documents module."""
         try:
@@ -514,7 +585,8 @@ class OnlyofficeTemplate_Connector(http.Controller):
         folders = Document.search([("type", "=", "folder")])
         result = []
         for folder in folders:
-            if folder.access_internal != "edit":
+            # The folders the user may add a file to: their own, shared with them, or editable by all users.
+            if folder.user_permission != "edit":
                 continue
 
             parts = []
@@ -528,7 +600,7 @@ class OnlyofficeTemplate_Connector(http.Controller):
         result.sort(key=lambda f: f["display_name"])
         return result
 
-    @http.route("/onlyoffice/template/documents/save", auth="user", type="json")
+    @http.route("/onlyoffice/template/documents/save", auth="user", type="jsonrpc")
     def save_to_documents(self, template_id, record_ids, folder_id):
         """Fill template and save the result to the specified Documents folder."""
         logger.info(
@@ -539,7 +611,7 @@ class OnlyofficeTemplate_Connector(http.Controller):
         )
         try:
             folder = request.env["documents.document"].browse(int(folder_id))
-            if not folder.exists() or folder.type != "folder":
+            if not folder.exists() or folder.type != "folder" or folder.user_permission != "edit":
                 raise Exception("Access denied to the selected folder")
         except KeyError:
             raise Exception("Documents module is not installed")  # noqa: B904
@@ -556,7 +628,7 @@ class OnlyofficeTemplate_Connector(http.Controller):
         saved_documents = []
 
         for filename, url in templates.items():
-            response = onlyoffice_request(url=quote(url, safe="/:?=&"), method="get")
+            response = onlyoffice_request(url=quote(url, safe="/:?=&"), method="get", env=request.env)
             if response.status_code == 200:
                 attachment = request.env["ir.attachment"].create(
                     {

@@ -1,5 +1,25 @@
 # Change Log
 
+## 7.0.0
+
+## Added
+
+- converting documents to other formats
+- converting "spreadsheet documents" to XLSX format with support for Odoo functions
+
+## Fixed
+
+- per-user ONLYOFFICE roles ignored when converting a document and when opening or saving it through a share link
+- creating a document in a folder without write access left the document behind
+- ODOO.\* formulas of a spreadsheet saved by an older version were not converted to ONLYOFFICE functions
+- changing only the link or the members in the Share dialog reset the ONLYOFFICE role of internal users to none
+- ODOO.\* formulas of a converted spreadsheet could stay as text in cells formatted as Text
+- the ONLYOFFICE link and internal roles of files and folders stayed after their parent folder changed their right in
+  Odoo
+- the Share dialog said "No one on the internet can access" for the Commenter, Reviewer, Form Filling and Custom Filter
+  roles
+- converting a spreadsheet whose name has a double quote or a backslash to XLSX failed
+
 ## 6.3.1
 
 ## Added
