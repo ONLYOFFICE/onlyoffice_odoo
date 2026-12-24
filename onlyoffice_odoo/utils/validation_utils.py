@@ -1,35 +1,63 @@
 # Copyright (C) 2026 Ascensio System SIA
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0-standalone.html).
 
+import ipaddress
 import json
 import os
 import re
-import time
+import ssl
+from urllib.parse import urlparse
 from urllib.request import urlopen
 
 import requests
 
 from odoo.exceptions import ValidationError
 
-from odoo.addons.onlyoffice_odoo.utils import jwt_utils
+from odoo.addons.onlyoffice_odoo.utils import config_utils, conversion_utils, jwt_utils
 
 
 def valid_url(url):
+    """True for an empty address, or an http(s) one as the settings save it (without a scheme it gets http://).
+
+    A host name, an IPv4 or an IPv6 address, an optional port and path; no login, query or fragment.
+    """
+    url = (url or "").strip()
     if not url:
         return True
-    pattern = r"^(https?://)?[\w-]{1,32}(\.[\w-]{1,32})*[/\w-]*(:[\d]{1,5}/?)?$"
-    if re.findall(pattern, url):
-        return True
-    return False
+    if re.match(r"[a-z][a-z0-9+.-]*://", url, re.IGNORECASE) and not re.match(r"https?://", url, re.IGNORECASE):
+        return False
+    url = config_utils.fix_proto(url)
+    try:
+        parsed = urlparse(url)
+        _port = parsed.port  # raises ValueError for a port that is not a number in range
+    except ValueError:
+        return False
+    host = parsed.hostname or ""
+    return (
+        parsed.scheme in ("http", "https")
+        and not (parsed.username or parsed.password or parsed.query or parsed.fragment)
+        and (_valid_ipv6(host) if ":" in host else bool(re.fullmatch(r"[\w-]{1,63}(\.[\w-]{1,63})*", host)))
+        and not re.search(r"\s", url)
+    )
+
+
+def _valid_ipv6(host):
+    """True for an IPv6 address (in brackets in a URL, without them in its host name)."""
+    try:
+        ipaddress.IPv6Address(host)
+    except ValueError:
+        return False
+    return True
 
 
 def settings_validation(self):
-    from odoo.addons.onlyoffice_odoo.utils import config_utils
-
-    base_url = self.doc_server_odoo_url or config_utils.get_base_or_odoo_url(self.env)
-    public_url = self.doc_server_public_url
-    inner_url = self.doc_server_inner_url
+    # The addresses as they are saved (scheme and final slash added), so the check reaches what is saved.
+    base_url = config_utils.fix_url(self.doc_server_odoo_url) or config_utils.get_base_or_odoo_url(self.env)
+    public_url = config_utils.fix_url(self.doc_server_public_url or "http://documentserver/")
+    inner_url = config_utils.fix_url(self.doc_server_inner_url)
     jwt_secret = self.doc_server_jwt_secret
-    jwt_header = self.doc_server_jwt_header
+    # An empty header is saved as the default one: check with it.
+    jwt_header = self.doc_server_jwt_header or "Authorization"
     disable_certificate = self.doc_server_disable_certificate
     demo = self.doc_server_demo
 
@@ -54,8 +82,6 @@ def check_doc_serv_url(url, demo, disable_certificate):
 
         context = None
         if disable_certificate and url.startswith("https://"):
-            import ssl
-
             context = ssl._create_unverified_context()
 
         response = urlopen(url, timeout=30, context=context)
@@ -63,7 +89,7 @@ def check_doc_serv_url(url, demo, disable_certificate):
         healthcheck = response.read()
 
         if not healthcheck:
-            get_message_error(os.path.join(url, "healthcheck") + " returned false.", demo)
+            get_message_error(url + " returned false.", demo)
 
     except ValidationError as e:
         get_message_error(str(e), demo)
@@ -120,44 +146,24 @@ def check_doc_serv_convert_service(env, url, base_url, jwt_secret, jwt_header, d
 
 
 def convert(env, file_url, url, jwt_secret, jwt_header, disable_certificate):
-    key = int(time.time())
-    body_json = {
-        "key": key,
-        "url": file_url,
-        "filetype": "txt",
-        "outputtype": "txt",
-    }
-
-    headers = {
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-    }
-
-    if bool(jwt_secret):
-        payload = {"payload": body_json}
-        header_token = jwt_utils.encode_payload(env, payload, jwt_secret)
-        headers[jwt_header] = "Bearer " + header_token
-        token = jwt_utils.encode_payload(env, body_json, jwt_secret)
-        body_json["token"] = token
+    body_json = conversion_utils.build_conversion_body(file_url, "txt", "txt")
+    body_json, headers = conversion_utils.sign_conversion_request(env, body_json, jwt_secret, jwt_header)
 
     try:
         response = requests.post(
-            os.path.join(url, "converter", f"?shardkey={key}"),
+            os.path.join(url, "converter", f"?shardkey={body_json['key']}"),
             verify=not disable_certificate,
             timeout=60,
             data=json.dumps(body_json),
             headers=headers,
         )
-
-        if response.status_code == 200:
-            response_json = response.json()
-            if "error" in response_json:
-                return get_conversion_error_message(response_json.get("error"))
-        else:
-            return f"Document conversion service returned status {response.status_code}"
-
     except Exception:
         return "Document conversion service cannot be reached"
+
+    result = conversion_utils.parse_conversion_response(response)
+    if "error" in result:
+        return result["message"]
+    return None
 
 
 def get_message_error(message, demo):
@@ -165,22 +171,3 @@ def get_message_error(message, demo):
         raise ValidationError(f"Error connecting to demo server: {message}")
     else:
         raise ValidationError(message)
-
-
-def get_conversion_error_message(errorCode):
-    errorDictionary = {
-        -1: "Unknown error",
-        -2: "Conversion timeout error",
-        -3: "Conversion error",
-        -4: "Error while downloading the document file to be converted",
-        -5: "Incorrect password",
-        -6: "Error while accessing the conversion result database",
-        -7: "Input error",
-        -8: "Invalid token",
-    }
-
-    try:
-        return errorDictionary[errorCode]
-
-    except Exception:
-        return "Undefined error code"
