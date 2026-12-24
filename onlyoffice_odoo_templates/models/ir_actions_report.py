@@ -1,5 +1,5 @@
 # Copyright (C) 2026 Data Dance s.r.o.
-# License LGPL-3.0 or later (https://www.gnuorg/licenses/agpl.html).
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0-standalone.html).
 
 import io
 import logging
@@ -9,9 +9,9 @@ from urllib.parse import quote
 from PIL import Image
 
 from odoo import _, api, fields, models
-from odoo.exceptions import AccessError, RedirectWarning
+from odoo.exceptions import AccessError, RedirectWarning, UserError
 
-from odoo.addons.onlyoffice_odoo.controllers.controllers import onlyoffice_request
+from odoo.addons.onlyoffice_odoo.controllers.main import onlyoffice_request
 from odoo.addons.onlyoffice_odoo.utils import config_utils, jwt_utils, url_utils
 
 _logger = logging.getLogger(__name__)
@@ -45,9 +45,7 @@ class IrActionsReport(models.Model):
             self.model = False
             self.report_name = False
 
-    """
-        This is inspired by _render_qweb_pdf_prepare_streams from odoo/addnos/base/model/ir_actions_report.py
-    """
+    # This is inspired by _render_qweb_pdf_prepare_streams from odoo/addons/base/models/ir_actions_report.py
 
     def _render_onlyoffice_pdf_prepare_streams(self, report_ref, data, res_ids=None):
         if not data:
@@ -105,14 +103,32 @@ class IrActionsReport(models.Model):
             oo_security_token = jwt_utils.encode_payload(self.env, {"id": self.env.user.id}, internal_jwt_secret)
 
             for res_id in all_res_ids_wo_stream:
+                # A record whose document cannot be generated must not be dropped in
+                # silence: its stream stays empty and the record simply disappears
+                # from the output, so printing five records can yield four with no
+                # error anywhere, and nothing distinguishes a missing document from
+                # one that was never meant to be there.
                 try:
-                    templates = self.fill_template(oo_security_token, [res_id], self.onlyoffice_template_id)
-                    url = next(iter(templates.values()))
-                    response = onlyoffice_request(url=quote(url, safe="/:?=&"), method="get")
-                    if response.status_code == 200:
-                        collected_streams[res_id]["stream"] = io.BytesIO(response.content)
+                    # The template of the report, not of self: _render() runs on an empty ir.actions.report (mail).
+                    templates = self.fill_template(oo_security_token, [res_id], report_sudo.onlyoffice_template_id)
+                    url = next(iter(templates.values()), None)
+                    if not url:
+                        raise ValueError("the document generation service returned no document")
+                    response = onlyoffice_request(url=quote(url, safe="/:?=&"), method="get", env=self.env)
+                    if response.status_code != 200:
+                        raise ValueError(f"downloading the generated document failed with HTTP {response.status_code}")
+                    collected_streams[res_id]["stream"] = io.BytesIO(response.content)
                 except Exception as e:
-                    _logger.warning(e)
+                    _logger.exception("ONLYOFFICE render failed for %s(%s)", report_sudo.model, res_id)
+                    record = self.env[report_sudo.model].browse(res_id)
+                    raise UserError(
+                        _(
+                            "The document %(report)s could not be generated for %(record)s: %(error)s",
+                            report=report_sudo.name,
+                            record=record.display_name or res_id,
+                            error=e,
+                        )
+                    ) from e
 
             # # Printing a PDF report without any records. The content could be returned directly.
             # if has_duplicated_ids or not res_ids:
@@ -169,9 +185,6 @@ class IrActionsReport(models.Model):
                 else:
                     _logger.info("The PDF documents %r are now saved in the database", attachment_names)
 
-        def custom_handle_merge_pdfs_error(error, error_stream):
-            error_record_ids.append(stream_to_ids[error_stream])
-
         stream_to_ids = {v["stream"]: k for k, v in collected_streams.items() if v["stream"]}
         # Merge all streams together for a single record.
         streams_to_merge = list(stream_to_ids.keys())
@@ -180,7 +193,9 @@ class IrActionsReport(models.Model):
         if len(streams_to_merge) == 1:
             pdf_content = streams_to_merge[0].getvalue()
         else:
-            with self._merge_pdfs(streams_to_merge, custom_handle_merge_pdfs_error) as pdf_merged_stream:
+            with self.with_context(
+                custom_error_handler=lambda error_stream: error_record_ids.append(stream_to_ids[error_stream])
+            )._merge_pdfs(streams_to_merge) as pdf_merged_stream:
                 pdf_content = pdf_merged_stream.getvalue()
 
         if error_record_ids:
@@ -216,7 +231,8 @@ class IrActionsReport(models.Model):
                 "The PDF report has been generated for model: %s, records %s.", report_sudo.model, str(res_ids)
             )
 
-        return pdf_content, "onlyoffice-pdf"
+        # The format of the content, as _render_qweb_pdf gives it: mail names the attachment "<name>.<format>".
+        return pdf_content, "pdf"
 
     def fill_template(self, oo_security_token, record_ids, template_id):
         _logger.info("fill_template - template: %s, records: %s", template_id, record_ids)
@@ -249,6 +265,7 @@ class IrActionsReport(models.Model):
                         "json": docbuilder_payload,
                         "headers": docbuilder_headers,
                     },
+                    env=self.env,
                 )
             else:
                 docbuilder_response = onlyoffice_request(
@@ -257,6 +274,7 @@ class IrActionsReport(models.Model):
                     opts={
                         "json": docbuilder_payload,
                     },
+                    env=self.env,
                 )
             docbuilder_json = docbuilder_response.json()
             if docbuilder_json.get("error"):

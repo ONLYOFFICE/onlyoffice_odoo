@@ -7,7 +7,7 @@
     "author": "ONLYOFFICE, Data Dance s.r.o.",
     "website": "https://www.onlyoffice.com/office-for-odoo?utm_source=odoo_market",
     "category": "Productivity",
-    "version": "2.5.2",
+    "version": "17.0.5.0.0",
     "license": "LGPL-3",
     "support": "support@onlyoffice.com",
     "depends": ["base", "onlyoffice_odoo", "web"],

@@ -55,11 +55,26 @@ msgid "About"
 msgstr "Info"
 
 #. module: onlyoffice_odoo
+#. odoo-python
+#: code:addons/onlyoffice_odoo/controllers/main.py:0
+#, python-format
+msgid "Attachment not found"
+msgstr "Anhang nicht gefunden"
+
+#. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
 #, python-format
-msgid "Back"
-msgstr "Zurück"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#. module: onlyoffice_odoo
+#. odoo-python
+#: code:addons/onlyoffice_odoo/controllers/main.py:0
+#: code:addons/onlyoffice_odoo/controllers/main.py:0
+#, python-format
+msgid "Cannot read attachment"
+msgstr "Anhang kann nicht gelesen werden"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
@@ -134,6 +149,13 @@ msgid "Document Server Public URL"
 msgstr "Öffentliche URL von Document Server"
 
 #. module: onlyoffice_odoo
+#. odoo-python
+#: code:addons/onlyoffice_odoo/utils/conversion_utils.py:0
+#, python-format
+msgid "Document conversion service returned status %s"
+msgstr "Der Dokumentkonvertierungsdienst hat den Status %s zurückgegeben"
+
+#. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.js:0
 #, python-format
@@ -146,6 +168,14 @@ msgstr "Dokumentvorlagen"
 #, python-format
 msgid "Error loading forms"
 msgstr "Fehler beim Laden der Formulare"
+
+#. module: onlyoffice_odoo
+#. odoo-python
+#: code:addons/onlyoffice_odoo/controllers/main.py:0
+#: code:addons/onlyoffice_odoo/controllers/main.py:0
+#, python-format
+msgid "Expected JWT token"
+msgstr "JWT-Token erwartet"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
@@ -216,6 +246,13 @@ msgstr "Zuletzt aktualisiert am"
 #, python-format
 msgid "Loading forms..."
 msgstr "Formulare werden geladen..."
+
+#. module: onlyoffice_odoo
+#. odoo-python
+#: code:addons/onlyoffice_odoo/controllers/main.py:0
+#, python-format
+msgid "Missing security token"
+msgstr "Sicherheitstoken fehlt"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
@@ -297,7 +334,7 @@ msgstr "In ONLYOFFICE öffnen"
 #. module: onlyoffice_odoo
 #: model_terms:ir.ui.view,arch_db:onlyoffice_odoo.res_config_settings_view_form
 msgid "Other"
-msgstr ""
+msgstr "Sonstiges"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
@@ -371,9 +408,9 @@ msgstr "Typ"
 
 #. module: onlyoffice_odoo
 #. odoo-python
-#: code:addons/onlyoffice_odoo/controllers/controllers.py:0
-#: code:addons/onlyoffice_odoo/controllers/controllers.py:0
-#: code:addons/onlyoffice_odoo/controllers/controllers.py:0
+#: code:addons/onlyoffice_odoo/controllers/main.py:0
+#: code:addons/onlyoffice_odoo/controllers/main.py:0
+#: code:addons/onlyoffice_odoo/controllers/main.py:0
 #, python-format
 msgid "User has no read access rights to open this document"
 msgstr "Benutzer hat keine Leserechte zum Öffnen dieses Dokuments"

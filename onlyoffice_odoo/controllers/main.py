@@ -1,22 +1,24 @@
 # Copyright (C) 2026 Ascensio System SIA
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0-standalone.html).
 
 import base64
 import json
 import logging
 import os
 import re
+import ssl
 import string
 import time
 from mimetypes import guess_type
-from urllib.request import urlopen
+from urllib import request as urllib_request
 
-import markupsafe
 import requests
 from werkzeug.exceptions import Forbidden
 
 from odoo import _, http
 from odoo.exceptions import AccessError, UserError
 from odoo.http import request
+from odoo.tools.json import scriptsafe
 
 from odoo.addons.onlyoffice_odoo.utils import config_utils, file_utils, jwt_utils, url_utils
 
@@ -24,36 +26,73 @@ _logger = logging.getLogger(__name__)
 _mobile_regex = r"android|avantgo|playbook|blackberry|blazer|compal|elaine|fennec|hiptop|iemobile|ip(hone|od|ad)|iris|kindle|lge |maemo|midp|mmp|opera m(ob|in)i|palm( os)?|phone|p(ixi|re)\\/|plucker|pocket|psp|symbian|treo|up\\.(browser|link)|vodafone|wap|windows (ce|phone)|xda|xiino"  # noqa: E501
 
 
-def onlyoffice_urlopen(url, timeout=120, context=None):
-    url = url_utils.replace_public_url_to_internal(request.env, url)
-    cert_verify_disabled = config_utils.get_certificate_verify_disabled(request.env)
+def _resolve_env(env):
+    # Allow callers outside of an HTTP request (shell, cron, server actions) to
+    # pass their own ``env``. Fall back to the bound request when not provided so
+    # existing controller call sites keep working unchanged.
+    if env is not None:
+        return env
+    return request.env
+
+
+class _HttpOnlyRedirectHandler(urllib_request.HTTPRedirectHandler):
+    """Follows a redirect only to another HTTP address (urllib would also follow one to "ftp://")."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        url_utils.check_download_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _http_urlopen(url, timeout, context=None):
+    """``urllib.request.urlopen`` with HTTP and HTTPS only, redirects included: no FTP, file or data handlers.
+    The HTTP and HTTPS proxies of the environment (``HTTP_PROXY``, ``HTTPS_PROXY``, ``NO_PROXY``) are used as by
+    ``urlopen``; other ones (``FTP_PROXY``, ``ALL_PROXY``) would add handlers of their schemes."""
+    proxies = {scheme: url for scheme, url in urllib_request.getproxies().items() if scheme in ("http", "https")}
+    opener = urllib_request.OpenerDirector()
+    for handler in (
+        urllib_request.ProxyHandler(proxies),
+        urllib_request.UnknownHandler(),
+        urllib_request.HTTPHandler(),
+        urllib_request.HTTPSHandler(context=context),
+        _HttpOnlyRedirectHandler(),
+        urllib_request.HTTPDefaultErrorHandler(),
+        urllib_request.HTTPErrorProcessor(),
+    ):
+        opener.add_handler(handler)
+    return opener.open(url, timeout=timeout)
+
+
+def onlyoffice_urlopen(url, timeout=120, context=None, env=None):
+    """Open a file of the Document Server, by its internal address. Only HTTP addresses, redirects included: the URL
+    of a save callback comes from its body, which without JWT anybody can send."""
+    env = _resolve_env(env)
+    url = url_utils.check_download_url(url_utils.replace_public_url_to_internal(env, url))
+    cert_verify_disabled = config_utils.get_certificate_verify_disabled(env)
 
     if cert_verify_disabled and url.startswith("https://"):
-        import ssl
-
         context = context or ssl._create_unverified_context()
 
-    return urlopen(url, timeout=timeout, context=context)
+    return _http_urlopen(url, timeout=timeout, context=context)
 
 
-def onlyoffice_request(url, method, opts=None):
+def onlyoffice_request(url, method, opts=None, env=None):
+    env = _resolve_env(env)
     _logger.info("External request: %s %s", method.upper(), url)
-    url = url_utils.replace_public_url_to_internal(request.env, url)
-    cert_verify_disabled = config_utils.get_certificate_verify_disabled(request.env)
+    url = url_utils.replace_public_url_to_internal(env, url)
+    cert_verify_disabled = config_utils.get_certificate_verify_disabled(env)
     if opts is None:
         opts = {}
 
     if url.startswith("https://") and cert_verify_disabled and "verify" not in opts:
         opts["verify"] = False
 
-    if "timeout" not in opts and "timeout" not in url:
-        opts["timeout"] = 120
+    timeout = opts.pop("timeout", 120)
 
     try:
         if method.lower() == "post":
-            response = requests.post(url, **opts)
+            response = requests.post(url, timeout=timeout, **opts)
         else:
-            response = requests.get(url, **opts)
+            response = requests.get(url, timeout=timeout, **opts)
 
         _logger.info("External request completed: %s %s - status: %s", method.upper(), url, response.status_code)
         response.raise_for_status()
@@ -64,7 +103,6 @@ def onlyoffice_request(url, method, opts=None):
             "error_type": type(e).__name__,
             "url": url,
             "method": method.upper(),
-            "request_options": opts,
             "original_error": str(e),
         }
 
@@ -78,7 +116,6 @@ def onlyoffice_request(url, method, opts=None):
             "error_type": type(e).__name__,
             "url": url,
             "method": method.upper(),
-            "request_options": opts,
             "original_error": str(e),
         }
 
@@ -88,7 +125,7 @@ def onlyoffice_request(url, method, opts=None):
         ) from e
 
 
-class Onlyoffice_Connector(http.Controller):
+class OnlyofficeConnector(http.Controller):
     @http.route("/onlyoffice/editor/get_config", auth="user", methods=["POST"], type="json", csrf=False)
     def get_config(self, document_id=None, attachment_id=None, access_token=None):
         _logger.info("POST /onlyoffice/editor/get_config - document: %s, attachment: %s", document_id, attachment_id)
@@ -102,7 +139,7 @@ class Onlyoffice_Connector(http.Controller):
             _logger.warning("POST /onlyoffice/editor/get_config - attachment not found: %s", attachment_id)
             return request.not_found()
 
-        attachment.validate_access(access_token)
+        attachment, own_access = self._attachment_to_read(attachment, access_token)
 
         if attachment.res_model == "documents.document" and not document:
             document = request.env["documents.document"].browse(int(attachment.res_id))
@@ -117,9 +154,13 @@ class Onlyoffice_Connector(http.Controller):
 
         if not can_read:
             _logger.warning("POST /onlyoffice/editor/get_config - no read access: %s", attachment_id)
-            raise Exception("cant read")
+            raise AccessError(_("Cannot read attachment"))
 
-        can_write = attachment.check_access_rights("write", raise_exception=False) and file_utils.can_edit(filename)
+        can_write = (
+            own_access
+            and attachment.check_access_rights("write", raise_exception=False)
+            and file_utils.can_edit(filename)
+        )
 
         config = self.prepare_editor_values(attachment, access_token, can_write)
         _logger.info("POST /onlyoffice/editor/get_config - success: %s", attachment_id)
@@ -145,7 +186,7 @@ class Onlyoffice_Connector(http.Controller):
             _logger.warning("GET /onlyoffice/file/content/%s - attachment not found", attachment_id)
             return request.not_found()
 
-        attachment.validate_access(access_token)
+        attachment = self._attachment_to_read(attachment, access_token)[0]
         attachment.check_access_rights("read")
 
         if jwt_utils.is_jwt_enabled(request.env):
@@ -155,7 +196,7 @@ class Onlyoffice_Connector(http.Controller):
 
             if not token:
                 _logger.warning("GET /onlyoffice/file/content/%s - JWT token missing", attachment_id)
-                raise Exception("expected JWT")
+                raise Forbidden(_("Expected JWT token"))
 
             jwt_utils.decode_token(request.env, token)
 
@@ -174,7 +215,7 @@ class Onlyoffice_Connector(http.Controller):
             _logger.warning("GET /onlyoffice/editor/%s - attachment not found", attachment_id)
             return request.not_found()
 
-        attachment.validate_access(access_token)
+        attachment, own_access = self._attachment_to_read(attachment, access_token)
 
         if attachment.res_model == "documents.document":
             document = request.env["documents.document"].browse(int(attachment.res_id))
@@ -184,16 +225,20 @@ class Onlyoffice_Connector(http.Controller):
         filename = data["name"]
 
         can_read = attachment.check_access_rights("read", raise_exception=False) and file_utils.can_view(filename)
-        can_write = attachment.check_access_rights("write", raise_exception=False) and file_utils.can_edit(filename)
+        can_write = (
+            own_access
+            and attachment.check_access_rights("write", raise_exception=False)
+            and file_utils.can_edit(filename)
+        )
 
         if not can_read:
             _logger.warning("GET /onlyoffice/editor/%s - no read access", attachment_id)
-            raise Exception("cant read")
+            raise AccessError(_("Cannot read attachment"))
 
         _logger.info("GET /onlyoffice/editor/%s - success", attachment_id)
         values = self.prepare_editor_values(attachment, access_token, can_write)
-        values["editorConfig"] = markupsafe.Markup(json.dumps(values["editorConfig"]))
-        values["session_info"] = markupsafe.Markup(json.dumps(values["session_info"]))
+        values["editorConfig"] = scriptsafe.dumps(values["editorConfig"])
+        values["session_info"] = scriptsafe.dumps(values["session_info"])
         return request.render("onlyoffice_odoo.onlyoffice_editor", values)
 
     @http.route(
@@ -209,10 +254,13 @@ class Onlyoffice_Connector(http.Controller):
             attachment = self.get_attachment(attachment_id, user)
             if not attachment:
                 _logger.warning("POST /onlyoffice/editor/callback/%s - attachment not found", attachment_id)
-                raise Exception("attachment not found")
+                raise ValueError(_("Attachment not found"))
 
+            # An access token only lets the user read the file: saving needs their own right to write it.
             attachment.validate_access(access_token)
             attachment.check_access_rights("write")
+            # The record itself: for a document, the right to write it in Odoo.
+            attachment.check("write")
 
             if jwt_utils.is_jwt_enabled(request.env):
                 token = body.get("token")
@@ -224,7 +272,7 @@ class Onlyoffice_Connector(http.Controller):
 
                 if not token:
                     _logger.warning("POST /onlyoffice/editor/callback/%s - JWT token missing", attachment_id)
-                    raise Exception("expected JWT")
+                    raise Forbidden(_("Expected JWT token"))
 
                 body = jwt_utils.decode_token(request.env, token)
                 if body.get("payload"):
@@ -233,7 +281,7 @@ class Onlyoffice_Connector(http.Controller):
             status = body["status"]
             _logger.info("POST /onlyoffice/editor/callback/%s - status: %s", attachment_id, status)
 
-            if (status == 2) | (status == 3):  # mustsave, corrupted
+            if status in (2, 3):  # mustsave, corrupted
                 file_url = url_utils.replace_public_url_to_internal(request.env, body.get("url"))
                 datas = onlyoffice_urlopen(file_url).read()
                 if attachment.res_model == "documents.document":
@@ -328,6 +376,14 @@ class Onlyoffice_Connector(http.Controller):
         }
 
         if can_write:
+            # The right to write this attachment (that of its record), not only attachments in general: without it
+            # the callback refuses the save, the edits would be lost.
+            try:
+                attachment.check("write")
+            except AccessError:
+                can_write = False
+
+        if can_write:
             root_config["editorConfig"]["callbackUrl"] = odoo_url + "onlyoffice/editor/callback/" + path_part
 
         if attachment.res_model != "documents.document":
@@ -350,13 +406,13 @@ class Onlyoffice_Connector(http.Controller):
             "docTitle": filename,
             "docIcon": f"/onlyoffice_odoo/static/description/editor_icons/{document_type}.ico",
             "docApiJS": f"{docserver_url}web-apps/apps/api/documents/api.js?shardkey={key}",
+            "customFunctionsJS": file_utils.get_custom_functions_url(),
             "editorConfig": root_config,
             "session_info": session_info,
         }
 
     def get_documents_permissions(self, attachment, can_write, root_config):  # noqa: C901
         _logger.info("get_documents_permissions - attachment: %s", attachment.id)
-        role = None
         document = request.env["documents.document"].browse(int(attachment.res_id))
 
         if document.attachment_id.id != attachment.id:  # history files
@@ -364,37 +420,12 @@ class Onlyoffice_Connector(http.Controller):
             root_config["document"]["permissions"]["edit"] = False
             return root_config
 
-        if document.owner_id.id == request.env.user.id:
-            if can_write:
-                role = "editor"
-            else:
-                role = "viewer"
+        if "onlyoffice.odoo.documents" in request.env:
+            role = request.env["onlyoffice.odoo.documents"]._get_user_role(document, request.env.user, can_write)
         else:
-            access_user = request.env["onlyoffice.odoo.documents.access.user"].search(
-                [("document_id", "=", document.id), ("user_id", "=", request.env.user.id)], limit=1
-            )
-            if access_user:
-                if access_user.role == "none":
-                    raise AccessError(_("User has no read access rights to open this document"))
-                elif access_user.role == "editor" and can_write:
-                    role = "editor"
-                else:
-                    role = access_user.role
-            if not role:
-                access = request.env["onlyoffice.odoo.documents.access"].search(
-                    [("document_id", "=", document.id)], limit=1
-                )
-                if access:
-                    if access.internal_users == "none":
-                        raise AccessError(_("User has no read access rights to open this document"))
-                    elif access.internal_users == "editor" and can_write:
-                        role = "editor"
-                    else:
-                        role = access.internal_users
-                else:
-                    role = "viewer"  # default role for internal users
+            role = "editor" if can_write else "viewer"
 
-        if not role:
+        if role == "none":
             raise AccessError(_("User has no read access rights to open this document"))
         elif role == "viewer":
             root_config["editorConfig"]["mode"] = "view"
@@ -430,14 +461,29 @@ class Onlyoffice_Connector(http.Controller):
             attachment = IrAttachment.browse([attachment_id]).exists().ensure_one()
             _logger.debug("get_attachment - found: %s", attachment_id)
             return attachment
-        except Exception:
+        except (ValueError, AccessError):
             _logger.debug("get_attachment - not found: %s", attachment_id)
             return None
+
+    def _attachment_to_read(self, attachment, access_token):
+        """The attachment to read the file from, and whether the user has their own access to it.
+
+        A valid access token (or a public attachment) lets the user read an attachment they have no right on, as when
+        Odoo serves the file; the file is then read as superuser, and the user may not save it.
+        """
+        checked = attachment.validate_access(access_token)
+        if not checked.env.su or attachment.env.su:
+            return attachment, True
+        try:
+            attachment.check("read")
+        except AccessError:
+            return checked, False
+        return attachment, True
 
     def get_user_from_token(self, token):
         _logger.info("get_user_from_token")
         if not token:
-            raise Exception("missing security token")
+            raise Forbidden(_("Missing security token"))
 
         user_id = jwt_utils.decode_token(request.env, token, config_utils.get_internal_jwt_secret(request.env))["id"]
         user = request.env["res.users"].sudo().browse(user_id).exists().ensure_one()
@@ -513,145 +559,115 @@ class Onlyoffice_Connector(http.Controller):
                 "docTitle": title,
                 "docIcon": f"/onlyoffice_odoo/static/description/editor_icons/{document_type}.ico",
                 "docApiJS": f"{docserver_url}web-apps/apps/api/documents/api.js?shardkey={key}",
-                "editorConfig": markupsafe.Markup(json.dumps(root_config)),
-                "session_info": markupsafe.Markup(json.dumps(session_info)),
+                "customFunctionsJS": file_utils.get_custom_functions_url(),
+                "editorConfig": scriptsafe.dumps(root_config),
+                "session_info": scriptsafe.dumps(session_info),
             },
         )
 
 
 class OnlyOfficeOFormsDocumentsController(http.Controller):
-    CMSOFORMS_URL = "https://cmsoforms.onlyoffice.com/api"
-    OFORMS_URL = "https://oforms.onlyoffice.com/dashboard/api"
+    OFORMS_URL = "https://templates.onlyoffice.com/dashboard/v2/api"
     TIMEOUT = 20  # seconds
 
-    def _make_api_request(self, url, endpoint, params=None, method="GET", data=None, files=None):
-        url = f"{url}/{endpoint}"
+    def _make_api_request(self, endpoint, params=None):
+        url = f"{self.OFORMS_URL}/{endpoint}"
         try:
-            if method == "GET":
-                response = requests.get(url, params=params, timeout=self.TIMEOUT)
-            elif method == "POST":
-                response = requests.post(url, data=data, files=files, timeout=self.TIMEOUT)
-            else:
-                raise ValueError(f"Unsupported HTTP method: {method}")
-
+            response = requests.get(url, params=params, timeout=self.TIMEOUT)
             response.raise_for_status()
             return response.json()
-        except requests.exceptions.RequestException as e:
-            _logger.error(f"API request failed to {url}: {str(e)}")
+        except (requests.exceptions.RequestException, ValueError) as e:
+            # ValueError: the response is not JSON (older requests do not wrap it in RequestException)
+            _logger.error("API request failed to %s: %s", url, e)
             raise UserError(f"Failed to connect to Forms API: {str(e)}") from e
+
+    def _get_locale_name(self, code, langs):
+        """The name of a gallery locale from the Odoo languages: "pt-BR" is pt_BR, "de" is the language with the ISO
+        code "de" (de_DE), else the first language of the code ("xx" -> "xx_YY"). The API sends only the codes."""
+        lang = (
+            langs.filtered(lambda lang: lang.code == code.replace("-", "_"))
+            or langs.filtered(lambda lang: lang.iso_code == code)
+            or langs.filtered(lambda lang: lang.code.startswith(f"{code}_"))
+        )
+        return lang[:1].name or code
+
+    def _get_default_locale(self, codes):
+        """The gallery locale of the user language: the same code (pt_BR -> pt-BR), else the same language
+        (de_DE -> de, ar_001 -> ar), else English."""
+        lang = request.env.user.lang or "en_US"
+        for code in (lang.replace("_", "-"), lang.split("_")[0]):
+            if code in codes:
+                return code
+        return "en"
 
     @http.route("/onlyoffice/oforms/locales", type="json", auth="user")
     def get_oform_locales(self):
-        url = self.OFORMS_URL
-        endpoint = "i18n/locales"
-        response = self._make_api_request(url, endpoint)
+        response = self._make_api_request("i18n/locales")
         locales = response if isinstance(response, list) else []
+        codes = [locale["code"] for locale in locales if locale.get("code")]
+        # All languages, not only the installed ones: the gallery has its own.
+        langs = request.env["res.lang"].with_context(active_test=False).search([])
         return {
-            "data": [
-                {
-                    "code": locale.get("code"),
-                    "name": locale.get("name", locale.get("code")),
-                }
-                for locale in locales
-            ]
+            "data": [{"code": code, "name": self._get_locale_name(code, langs)} for code in codes],
+            "default": self._get_default_locale(codes),
         }
 
-    @http.route("/onlyoffice/oforms/category-types", type="json", auth="user")
-    def get_category_types(self, locale="en"):
-        url = self.OFORMS_URL
-        endpoint = "menu-translations"
-        params = {"populate": "*", "locale": locale}
-        response = self._make_api_request(url, endpoint, params=params)
+    @http.route("/onlyoffice/oforms/categories", type="json", auth="user")
+    def get_categories(self, ext="pdf", locale="en"):
+        """Purposes (Business / Personal) and their categories that hold forms of this type."""
+        subcategories = "populate[parent_categories][populate][subcategories]"
+        params = {
+            "fields[0]": "name",
+            "fields[1]": "key",
+            "populate[parent_categories][fields][0]": "name",
+            f"{subcategories}[fields][0]": "name",
+            f"{subcategories}[populate][oforms][count]": "true",
+            f"{subcategories}[populate][oforms][filters][form_exts][ext][$eq]": ext,
+            "locale": locale,
+        }
+        response = self._make_api_request("purposes", params=params)
 
-        categories = []
-        for item in response.get("data", []):
-            attrs = item.get("attributes", {})
-            localized_name = next(
-                (
-                    loc["attributes"]["name"]
-                    for loc in attrs.get("localizations", {}).get("data", [])
-                    if loc["attributes"]["locale"] == locale
-                ),
-                None,
-            ) or attrs.get("name", "")
+        purposes = []
+        for purpose in response.get("data", []):
+            categories = []
+            for category in purpose.get("parent_categories") or []:
+                # The API counts the forms only on subcategories. They are not listed: each category has one, a copy
+                # of itself, and forms are filtered by category.
+                count = sum(
+                    (subcategory.get("oforms") or {}).get("count") or 0
+                    for subcategory in category.get("subcategories") or []
+                )
+                if count:
+                    # Category ids differ between locales, the documentId is shared.
+                    categories.append({"id": category["documentId"], "name": category.get("name", "")})
+            if categories:
+                purposes.append({"key": purpose.get("key"), "name": purpose.get("name", ""), "categories": categories})
 
-            categories.append(
-                {
-                    "id": item["id"],
-                    "categoryId": attrs.get("categoryId"),
-                    "name": localized_name,
-                    "type": attrs.get("categoryTitle"),
-                }
-            )
-
-        return {"data": categories}
-
-    @http.route("/onlyoffice/oforms/subcategories", type="json", auth="user")
-    def get_subcategories(self, category_type, locale="en"):
-        url = self.OFORMS_URL
-        endpoint_map = {"categorie": "categories", "type": "types", "compilation": "compilations"}
-
-        if category_type not in endpoint_map:
-            return {"data": []}
-
-        endpoint = f"{endpoint_map[category_type]}"
-        params = {"populate": "*", "locale": locale}
-        response = self._make_api_request(url, endpoint, params=params)
-
-        subcategories = []
-        for item in response.get("data", []):
-            attrs = item.get("attributes", {})
-            localized_name = next(
-                (
-                    loc["attributes"][category_type]
-                    for loc in attrs.get("localizations", {}).get("data", [])
-                    if loc["attributes"]["locale"] == locale
-                ),
-                None,
-            ) or attrs.get(category_type, "")
-
-            subcategories.append(
-                {
-                    "id": item["id"],
-                    "name": localized_name,
-                    "category_type": endpoint_map[category_type],
-                }
-            )
-
-        return {"data": subcategories}
+        return {"data": purposes}
 
     @http.route("/onlyoffice/oforms", type="json", auth="user")
-    def get_oforms(self, params=None, **kwargs):
-        url = self.CMSOFORMS_URL
-        if params is None:
-            params = {}
-
+    def get_oforms(self, ext="pdf", locale="en", page=1, page_size=12, search=None, purpose=None, category=None):
         api_params = {
             "fields[0]": "name_form",
-            "fields[1]": "updatedAt",
-            "fields[2]": "description_card",
-            "fields[3]": "template_desc",
-            "filters[form_exts][ext][$eq]": params.get("type", "pdf"),
-            "locale": params.get("locale", "en"),
-            "pagination[page]": params.get("pagination[page]", 1),
-            "pagination[pageSize]": params.get("pagination[pageSize]", 12),
+            "fields[1]": "description_card",
             "populate[card_prewiew][fields][0]": "url",
-            "populate[template_image][fields][0]": "formats",
             "populate[file_oform][fields][0]": "url",
             "populate[file_oform][fields][1]": "name",
             "populate[file_oform][fields][2]": "ext",
-            "populate[file_oform][filters][url][$endsWith]": "." + params.get("type", "pdf"),
+            "populate[file_oform][filters][url][$endsWith]": f".{ext}",
+            "filters[form_exts][ext][$eq]": ext,
+            "locale": locale,
+            "pagination[page]": page,
+            "pagination[pageSize]": page_size,
+            "sort[0]": "name_form:asc",
         }
 
-        if "filters[name_form][$containsi]" in params:
-            api_params["filters[name_form][$containsi]"] = params["filters[name_form][$containsi]"]
+        if search:
+            api_params["filters[name_form][$containsi]"] = search
+        if category:
+            # The API filters by the documentId of a category only in this form; it ignores a filter by subcategory.
+            api_params["filters[subcategories][parent_categories][documentId][$in][0]"] = category
+        if purpose:
+            api_params["filters[subcategories][parent_categories][purpose][key][$eq]"] = purpose
 
-        if "filters[categories][$eq]" in params:
-            api_params["filters[categories][id][$eq]"] = params["filters[categories][$eq]"]
-        elif "filters[types][$eq]" in params:
-            api_params["filters[types][id][$eq]"] = params["filters[types][$eq]"]
-        elif "filters[compilations][$eq]" in params:
-            api_params["filters[compilations][id][$eq]"] = params["filters[compilations][$eq]"]
-
-        response = self._make_api_request(url, "oforms", params=api_params)
-        return response
+        return self._make_api_request("oforms", params=api_params)
