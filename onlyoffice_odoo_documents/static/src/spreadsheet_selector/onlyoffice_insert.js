@@ -2,6 +2,7 @@
 
 import { SpreadsheetSelectorDialog } from "@spreadsheet_edition/assets/components/spreadsheet_selector_dialog/spreadsheet_selector_dialog" // eslint-disable-line @stylistic/max-len
 import { _t } from "@web/core/l10n/translation"
+import { rpc } from "@web/core/network/rpc"
 import { patch } from "@web/core/utils/patch"
 import { FolderSelectionDialog } from "./folder_selection_dialog"
 
@@ -86,7 +87,7 @@ patch(SpreadsheetSelectorDialog.prototype, {
     }
 
     const result = JSON.parse(
-      await this.env.services.rpc("/onlyoffice/documents/file/create", {
+      await rpc("/onlyoffice/documents/file/create", {
         folder_id: choice.folderId,
         supported_format: "xlsx",
         title: choice.name,
@@ -111,7 +112,7 @@ patch(SpreadsheetSelectorDialog.prototype, {
     if (options.preProcessingAsyncAction === "insertList" && asyncData && asyncData.list) {
       const name = this.state.name ? this.state.name.toString() : _t("List")
       const threshold = this.state.threshold ? parseInt(this.state.threshold, 10) : 10
-      const result = await this.env.services.rpc("/onlyoffice/documents/insert_list_in_xlsx", {
+      const result = await rpc("/onlyoffice/documents/insert_list_in_xlsx", {
         document_id: documentId,
         list_data: asyncData.list,
         name,
@@ -129,7 +130,7 @@ patch(SpreadsheetSelectorDialog.prototype, {
       const metaData = asyncData.metaData
       const searchParams = asyncData.searchParams || {}
       const name = this.state.name ? this.state.name.toString() : _t("Pivot")
-      const result = await this.env.services.rpc("/onlyoffice/documents/insert_pivot_in_xlsx", {
+      const result = await rpc("/onlyoffice/documents/insert_pivot_in_xlsx", {
         document_id: documentId,
         name,
         pivot_data: {

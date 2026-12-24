@@ -9,13 +9,13 @@
 - cap the generated document's file name so a long record name cannot fail the build
 - a picture of about 45 KB or more was missing from the generated PDF; it is now sent as a smaller JPEG
 
-## 2.5.2
+## 3.5.2
 
 ## Fixed
 
 - Unauthorized access to local files
 
-## 2.4.2
+## 3.4.2
 
 ## Added
 
@@ -33,7 +33,7 @@
 
 - fixed image insertion
 
-## 2.3.2
+## 3.3.2
 
 ## Added
 
@@ -43,13 +43,13 @@
 - converting pdf to form when creating/modifying a template
 - new template files
 
-## 2.2.2
+## 3.2.2
 
 ## Changed
 
 - support for the textForm element type from Document Server v9.0
 
-## 2.1.2
+## 3.1.2
 
 ## Added
 
@@ -57,6 +57,12 @@
 - new interface for the creation of templates
 - settings menu for demo template installation
 - batch print in list view
+
+## 3.0.2
+
+## Added
+
+- compatible with Odoo 18
 
 ## 2.0.2
 

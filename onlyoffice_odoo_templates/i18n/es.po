@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 17.0+e-20250918\n"
+"Project-Id-Version: Odoo Server 18.0+e-20250520\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-11-12 12:53+0000\n"
-"PO-Revision-Date: 2025-11-12 12:53+0000\n"
+"POT-Creation-Date: 2025-11-12 16:22+0000\n"
+"PO-Revision-Date: 2025-11-12 16:22+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -18,7 +18,6 @@ msgstr ""
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid ""
 ", select the desired Odoo module, and create or upload a PDF template with "
 "fillable fields."
@@ -42,7 +41,6 @@ msgstr "<span class=\"o_stat_text\">Informe</span>"
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/dialog/onlyoffice_dialog.xml:0
-#, python-format
 msgid "Add to Documents"
 msgstr "Añadir a Documentos"
 
@@ -77,7 +75,6 @@ msgstr "Puede abrir, crear, editar e imprimir plantillas de ONLYOFFICE."
 #: code:addons/onlyoffice_odoo_templates/static/src/views/dialog/folder_selection_dialog.xml:0
 #: code:addons/onlyoffice_odoo_templates/static/src/views/dialog/onlyoffice_dialog.xml:0
 #: model_terms:ir.ui.view,arch_db:onlyoffice_odoo_templates.view_onlyoffice_demo_templates_form
-#, python-format
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -102,21 +99,18 @@ msgstr ""
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/editor/onlyoffice_editor_export_data.xml:0
-#, python-format
 msgid "Choose the field below to paste selected parameter to the cursor"
 msgstr "Elija el campo siguiente para pegar el parámetro seleccionado en el cursor"
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid "Choose the required template to fill in with Odoo data."
 msgstr "Elija la plantilla requerida para rellenarla con los datos de Odoo."
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid "Click on the Action button."
 msgstr "Haga clic en el botón Acción."
 
@@ -128,7 +122,6 @@ msgstr "Ajustes de configuración"
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid "Create or Upload"
 msgstr "Crear o subir"
 
@@ -168,7 +161,6 @@ msgstr "Mostrar nombre"
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/dialog/onlyoffice_dialog.js:0
-#, python-format
 msgid "Document saved to Documents successfully."
 msgstr "Documento guardado correctamente en Documentos."
 
@@ -190,7 +182,6 @@ msgstr "Editar plantilla"
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/dialog/onlyoffice_dialog.js:0
-#, python-format
 msgid "Error saving document to Documents."
 msgstr "Error al guardar el documento en Documentos."
 
@@ -207,29 +198,24 @@ msgstr "Exportar plantillas al módulo Plantillas de ONLYOFFICE"
 #. module: onlyoffice_odoo_templates
 #. odoo-python
 #: code:addons/onlyoffice_odoo_templates/models/onlyoffice_odoo_templates.py:0
-#: code:addons/onlyoffice_odoo_templates/models/onlyoffice_odoo_templates.py:0
-#, python-format
 msgid "Failed to download converted PDF form"
 msgstr "No se ha podido descargar el formulario PDF convertido"
 
 #. module: onlyoffice_odoo_templates
 #. odoo-python
 #: code:addons/onlyoffice_odoo_templates/models/onlyoffice_odoo_templates.py:0
-#, python-format
 msgid "Failed to download form"
 msgstr "No se ha podido descargar el formulario"
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/dialog/onlyoffice_dialog.js:0
-#, python-format
 msgid "Failed to save document."
 msgstr "No se ha podido guardar el documento."
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/editor/onlyoffice_editor.xml:0
-#, python-format
 msgid "Fields"
 msgstr "Campos"
 
@@ -243,7 +229,6 @@ msgstr "Los campos del formulario no se pueden rellenar manualmente si no se han
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid "Go to the relevant Odoo module (e.g., Sales, Invoices)."
 msgstr "Vaya al módulo Odoo correspondiente (por ejemplo, Ventas, Facturas)."
 
@@ -256,7 +241,6 @@ msgstr "Agrupar por"
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.js:0
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_kanban_controller.xml:0
-#, python-format
 msgid "Help"
 msgstr "Ayuda"
 
@@ -283,14 +267,12 @@ msgstr ""
 #. module: onlyoffice_odoo_templates
 #. odoo-python
 #: code:addons/onlyoffice_odoo_templates/models/onlyoffice_odoo_templates.py:0
-#, python-format
 msgid "Invalid file format."
 msgstr "Formato de archivo no válido."
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/editor/onlyoffice_editor.js:0
-#, python-format
 msgid "Key copied to clipboard: %s"
 msgstr "Clave copiada al portapapeles: %s"
 
@@ -309,7 +291,6 @@ msgstr "Última actualización"
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/widget/onlyoffice_templates_tree.xml:0
-#, python-format
 msgid "Loading templates..."
 msgstr "Cargando plantillas..."
 
@@ -358,28 +339,24 @@ msgstr "Modelo para el que se está creando la plantilla."
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/editor/onlyoffice_editor_export_data.xml:0
-#, python-format
 msgid "Module/ section"
 msgstr "Módulo/ sección"
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/dialog/folder_selection_dialog.xml:0
-#, python-format
 msgid "No available folders found."
 msgstr "No se han encontrado carpetas disponibles."
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/editor/onlyoffice_editor_export_data.xml:0
-#, python-format
 msgid "No match found."
 msgstr "No se ha encontrado ninguna coincidencia."
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/editor/onlyoffice_editor.js:0
-#, python-format
 msgid ""
 "Note: The ONLYOFFICE Automation API is not activated in your instance, so "
 "automatic insertion of predefined keys from Odoo into the ONLYOFFICE editor "
@@ -408,21 +385,18 @@ msgstr "Plantillas de ONLYOFFICE"
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid "ONLYOFFICE Templates module"
 msgstr "Módulo ONLYOFFICE Templates"
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/editor/onlyoffice_editor.xml:0
-#, python-format
 msgid "ONLYOFFICE cannot be reached. Please contact admin."
 msgstr "No se puede acceder a ONLYOFFICE. Por favor, póngase en contacto con el administrador."
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/editor/onlyoffice_editor.xml:0
-#, python-format
 msgid "ONLYOFFICE logo"
 msgstr "Logotipo de ONLYOFFICE"
 
@@ -434,7 +408,6 @@ msgstr "Plantillas de ONLYOFFICE"
 #. module: onlyoffice_odoo_templates
 #. odoo-python
 #: code:addons/onlyoffice_odoo_templates/models/ir_actions_report.py:0
-#, python-format
 msgid ""
 "Odoo is unable to merge the generated PDFs because of %(num_errors)s "
 "corrupted file(s)"
@@ -443,14 +416,12 @@ msgstr "Odoo no puede combinar los PDF generados debido a %(num_errors)s archivo
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid "Ok"
 msgstr "OK"
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid ""
 "On this page, you can create form templates for any Odoo module, such as "
 "Invoice, Receipt, Employee Leave Form, etc. Just click"
@@ -470,42 +441,36 @@ msgstr "Plantilla de ONLYOFFICE"
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_kanban_controller.xml:0
-#, python-format
 msgid "Open Document templates"
 msgstr "Abrir plantillas de documento"
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid "Open a record."
 msgstr "Abrir un registro."
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid "Press the Print button."
 msgstr "Pulse el botón Imprimir."
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/dialog/onlyoffice_dialog.xml:0
-#, python-format
 msgid "Preview"
 msgstr "Vista previa"
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/dialog/onlyoffice_dialog.xml:0
-#, python-format
 msgid "Print"
 msgstr "Imprimir"
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/dialog/onlyoffice_dialog.js:0
-#, python-format
 msgid "Print from template"
 msgstr "Imprimir desde plantilla"
 
@@ -513,14 +478,12 @@ msgstr "Imprimir desde plantilla"
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/form/onlyoffice_form_view.js:0
 #: code:addons/onlyoffice_odoo_templates/static/src/views/list/onlyoffice_list_view.js:0
-#, python-format
 msgid "Print with ONLYOFFICE"
 msgstr "Imprimir con ONLYOFFICE"
 
 #. module: onlyoffice_odoo_templates
 #. odoo-python
 #: code:addons/onlyoffice_odoo_templates/models/ir_actions_report.py:0
-#, python-format
 msgid "Problematic record(s)"
 msgstr "Registro(s) problemático(s)"
 
@@ -542,7 +505,6 @@ msgstr "Tipo de informe"
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/dialog/folder_selection_dialog.xml:0
-#, python-format
 msgid "Save"
 msgstr "Guardar"
 
@@ -554,14 +516,12 @@ msgstr "Seleccionar modelo"
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid "Select Print with ONLYOFFICE."
 msgstr "Seleccione Imprimir con ONLYOFFICE."
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/editor/onlyoffice_editor_export_data.xml:0
-#, python-format
 msgid "Select a field below to copy its parameter to your clipboard."
 msgstr "Seleccione un campo a continuación para copiar su parámetro al portapapeles."
 
@@ -580,8 +540,6 @@ msgstr "Plantillas seleccionadas"
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/editor/onlyoffice_editor_export_data.xml:0
-#: code:addons/onlyoffice_odoo_templates/static/src/views/editor/onlyoffice_editor_export_data.xml:0
-#, python-format
 msgid "Show sub-fields"
 msgstr "Mostrar subcampos"
 
@@ -623,7 +581,6 @@ msgstr "Galería de plantillas"
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid ""
 "The ONLYOFFICE Templates module allows you to create, manage, and use "
 "fillable PDF"
@@ -632,7 +589,6 @@ msgstr "El módulo ONLYOFFICE Templates le permite crear, gestionar y utilizar a
 #. module: onlyoffice_odoo_templates
 #. odoo-python
 #: code:addons/onlyoffice_odoo_templates/models/ir_actions_report.py:0
-#, python-format
 msgid ""
 "The document %(report)s could not be generated for %(record)s: %(error)s"
 msgstr "No se ha podido generar el documento %(report)s para %(record)s: %(error)s"
@@ -649,7 +605,6 @@ msgstr "El tipo de informe que se generará, cada uno con su propio método de r
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid ""
 "This will generate a PDF document with your template, automatically filled "
 "with the corresponding record's data."
@@ -658,7 +613,6 @@ msgstr "Esto generará un documento PDF con su plantilla, rellenado automáticam
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid "To fill in a template with Odoo data:"
 msgstr "Para rellenar una plantilla con datos de Odoo:"
 
@@ -670,7 +624,6 @@ msgstr "Cargar una plantilla existente"
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/editor/onlyoffice_editor_export_data.xml:0
-#, python-format
 msgid "Use a technical name"
 msgstr "Utilizar un nombre técnico"
 
@@ -693,14 +646,12 @@ msgstr "Usuario"
 #. module: onlyoffice_odoo_templates
 #. odoo-python
 #: code:addons/onlyoffice_odoo_templates/models/ir_actions_report.py:0
-#, python-format
 msgid "View Problematic Record(s)"
 msgstr "Ver registro(s) problemático(s)"
 
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/dialog/onlyoffice_dialog.js:0
-#, python-format
 msgid ""
 "You don't have any templates yet. Please go to the ONLYOFFICE Templates app "
 "to create a new template or ask your admin to create it."
@@ -709,7 +660,6 @@ msgstr "Todavía no tiene plantillas. Por favor, acceda a la aplicación Plantil
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid ""
 "for any installed Odoo module (e.g., Sales, Invoicing, CRM). These templates"
 " can then be filled in automatically with real-time data from your Odoo "
@@ -719,6 +669,5 @@ msgstr "para cualquier módulo Odoo instalado (por ejemplo, Ventas, Facturas, CR
 #. module: onlyoffice_odoo_templates
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_templates/static/src/views/kanban/onlyoffice_dialog_help.xml:0
-#, python-format
 msgid "templates"
 msgstr "plantillas"

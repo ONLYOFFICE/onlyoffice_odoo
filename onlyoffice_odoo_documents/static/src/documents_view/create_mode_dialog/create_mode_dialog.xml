@@ -13,7 +13,7 @@
           >
             <img
               class="o-onlyoffice-create-icon"
-              src="onlyoffice_odoo_documents/static/svg/choice/blank.svg"
+              src="/onlyoffice_odoo_documents/static/svg/choice/blank.svg"
               t-att-title="Blank"
             />
             <div class="o-template-item-name">Blank</div>
@@ -26,7 +26,7 @@
           >
             <img
               class="o-onlyoffice-create-icon"
-              src="onlyoffice_odoo_documents/static/svg/choice/template.svg"
+              src="/onlyoffice_odoo_documents/static/svg/choice/template.svg"
               t-att-title="Template"
             />
             <div class="o-template-item-name">From Template</div>

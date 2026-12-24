@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 17.0+e-20250918\n"
+"Project-Id-Version: Odoo Server 18.0+e-20250520\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-11-12 12:48+0000\n"
-"PO-Revision-Date: 2025-11-12 12:48+0000\n"
+"POT-Creation-Date: 2025-11-12 16:18+0000\n"
+"PO-Revision-Date: 2025-11-12 16:18+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -57,29 +57,24 @@ msgstr "О проекте"
 #. module: onlyoffice_odoo
 #. odoo-python
 #: code:addons/onlyoffice_odoo/controllers/main.py:0
-#, python-format
 msgid "Attachment not found"
 msgstr "Вложение не найдено"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Cancel"
 msgstr "Отменить"
 
 #. module: onlyoffice_odoo
 #. odoo-python
 #: code:addons/onlyoffice_odoo/controllers/main.py:0
-#: code:addons/onlyoffice_odoo/controllers/main.py:0
-#, python-format
 msgid "Cannot read attachment"
 msgstr "Не удается прочитать вложение"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Categories"
 msgstr "Группы"
 
@@ -96,7 +91,6 @@ msgstr "Подключиться к демо-серверу ONLYOFFICE Docs"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Create"
 msgstr "Создать"
 
@@ -124,7 +118,6 @@ msgstr "Отображаемое имя"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Document"
 msgstr "Документ"
 
@@ -151,50 +144,48 @@ msgstr "Публичный URL сервера документов"
 #. module: onlyoffice_odoo
 #. odoo-python
 #: code:addons/onlyoffice_odoo/utils/conversion_utils.py:0
-#, python-format
 msgid "Document conversion service returned status %s"
 msgstr "Служба преобразования документов вернула статус %s"
 
 #. module: onlyoffice_odoo
+#. odoo-python
+#: code:addons/onlyoffice_odoo/controllers/main.py:0
+msgid "Document edited by %(user)s"
+msgstr "Документ отредактирован пользователем %(user)s"
+
+#. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.js:0
-#, python-format
 msgid "Document templates"
 msgstr "Шаблоны документов"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.js:0
-#, python-format
 msgid "Error loading forms"
 msgstr "Ошибка загрузки форм"
 
 #. module: onlyoffice_odoo
 #. odoo-python
 #: code:addons/onlyoffice_odoo/controllers/main.py:0
-#: code:addons/onlyoffice_odoo/controllers/main.py:0
-#, python-format
 msgid "Expected JWT token"
 msgstr "Ожидался JWT-токен"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.js:0
-#, python-format
 msgid "Failed to load categories"
 msgstr "Не удалось загрузить категории"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.js:0
-#, python-format
 msgid "Failed to load forms"
 msgstr "Не удалось загрузить формы"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Form"
 msgstr "Форма"
 
@@ -226,7 +217,6 @@ msgstr "Заголовок JWT"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Language"
 msgstr "Язык"
 
@@ -243,21 +233,18 @@ msgstr "Дата последнего обновления"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Loading forms..."
 msgstr "Загрузка форм..."
 
 #. module: onlyoffice_odoo
 #. odoo-python
 #: code:addons/onlyoffice_odoo/controllers/main.py:0
-#, python-format
 msgid "Missing security token"
 msgstr "Отсутствует токен безопасности"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "No forms found"
 msgstr "Формы не найдены"
 
@@ -285,7 +272,6 @@ msgstr "Секретный ключ ONLYOFFICE Docs"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/models/attachment_card_onlyoffice.js:0
-#, python-format
 msgid "ONLYOFFICE Docs server"
 msgstr "Сервер ONLYOFFICE Docs"
 
@@ -301,7 +287,6 @@ msgstr "Для шаблонов ONLYOFFICE требуется надлежащи
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/actions/documents_action.xml:0
 #: model_terms:ir.ui.view,arch_db:onlyoffice_odoo.onlyoffice_editor
-#, python-format
 msgid "ONLYOFFICE cannot be reached. Please contact admin."
 msgstr "ONLYOFFICE недоступен. Пожалуйста, свяжитесь с администратором."
 
@@ -309,7 +294,6 @@ msgstr "ONLYOFFICE недоступен. Пожалуйста, свяжитес�
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/actions/documents_action.xml:0
 #: model_terms:ir.ui.view,arch_db:onlyoffice_odoo.onlyoffice_editor
-#, python-format
 msgid "ONLYOFFICE logo"
 msgstr "Логотип ONLYOFFICE"
 
@@ -327,7 +311,6 @@ msgstr "Открыть файл в той же вкладке"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/components/attachment_card_onlyoffice/attachment_card_onlyoffice.xml:0
-#, python-format
 msgid "Open in ONLYOFFICE"
 msgstr "Открыть в ONLYOFFICE"
 
@@ -339,23 +322,18 @@ msgstr "Прочее"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Presentation"
 msgstr "Презентация"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Search..."
 msgstr "Поиск..."
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Select document"
 msgstr "Выбрать документ"
 
@@ -372,14 +350,12 @@ msgstr "Настройки"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Spreadsheet"
 msgstr "Электронная таблица"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/models/attachment_card_onlyoffice.js:0
-#, python-format
 msgid ""
 "The 30-day test period is over, you can no longer connect to demo ONLYOFFICE"
 " Docs server"
@@ -395,30 +371,24 @@ msgstr "Это приложение позволяет создавать, ре�
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Try changing your search or filters"
 msgstr "Попробуйте изменить параметры поиска или фильтры"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Type"
 msgstr "Тип"
 
 #. module: onlyoffice_odoo
 #. odoo-python
 #: code:addons/onlyoffice_odoo/controllers/main.py:0
-#: code:addons/onlyoffice_odoo/controllers/main.py:0
-#: code:addons/onlyoffice_odoo/controllers/main.py:0
-#, python-format
 msgid "User has no read access rights to open this document"
 msgstr "У пользователя нет прав на чтение этого документа"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "View all templates"
 msgstr "Посмотреть все шаблоны"
 

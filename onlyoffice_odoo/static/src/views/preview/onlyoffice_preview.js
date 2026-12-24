@@ -29,6 +29,11 @@ export class OnlyofficePreview extends Component {
 
     onMounted(() => {
       document.addEventListener("keydown", handleKeyDown, { capture: true })
+      document.querySelectorAll(".o-overlay-item").forEach((item) => {
+        if (item.querySelector(".o-onlyoffice-preview")) {
+          item.classList.add("o-onlyoffice-overlay-item")
+        }
+      })
     })
 
     onWillUnmount(() => {

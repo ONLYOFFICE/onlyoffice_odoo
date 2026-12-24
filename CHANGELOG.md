@@ -8,7 +8,7 @@
 - form gallery: show only the templates of the chosen category
 - form gallery: name the languages and open in the language of the user
 
-## 4.4.0
+## 5.4.0
 
 ## Added
 
@@ -23,8 +23,9 @@
 - receiving session info error
 - change odoo url with demo mode enabled
 - warnings message in log about missing access rules and anomalous backslash in the URL validator
+- replace the deprecated check_access method
 
-## 4.3.0
+## 5.3.0
 
 ## Added
 
@@ -36,14 +37,14 @@
 - edit xlsb
 - Catalan, Danish, Hungarian, Indonesian, Romanian empty file templates
 
-## 4.2.0
+## 5.2.0
 
 ## Changed
 
 - fix saving internal secret
 - increased timeout
 
-## 4.1.0
+## 5.1.0
 
 ## Added
 
@@ -57,6 +58,12 @@
 ## Changed
 
 - demo server address changed
+
+## 5.0.0
+
+## Added
+
+- compatible with Odoo 18
 
 ## 4.0.0
 

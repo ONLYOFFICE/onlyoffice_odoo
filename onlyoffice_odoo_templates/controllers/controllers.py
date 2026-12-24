@@ -55,13 +55,9 @@ class Onlyoffice_Inherited_Connector(OnlyofficeConnector):
         data = attachment.read(["id", "checksum", "public", "name", "access_token"])[0]
         filename = data["name"]
 
-        can_read = attachment.check_access_rights("read", raise_exception=False) and file_utils.can_view(filename)
+        can_read = attachment.has_access("read") and file_utils.can_view(filename)
         hasAccess = http.request.env.user.has_group("onlyoffice_odoo_templates.group_onlyoffice_odoo_templates_admin")
-        can_write = (
-            hasAccess
-            and attachment.check_access_rights("write", raise_exception=False)
-            and file_utils.can_edit(filename)
-        )
+        can_write = hasAccess and attachment.has_access("write") and file_utils.can_edit(filename)
 
         if not can_read:
             raise Exception("cant read")
@@ -582,12 +578,27 @@ class OnlyofficeTemplate_Connector(http.Controller):
     def get_documents_folders(self):
         """Get folders available to the current user from the Documents module."""
         try:
-            Folder = request.env["documents.folder"]
+            Document = request.env["documents.document"]
         except KeyError:
             return []
 
-        folders = Folder.search_read([], ["id", "display_name", "has_write_access"], order="sequence, name")
-        return [{"id": f["id"], "display_name": f["display_name"]} for f in folders if f.get("has_write_access")]
+        folders = Document.search([("type", "=", "folder")])
+        result = []
+        for folder in folders:
+            # The folders the user may add a file to: their own, shared with them, or editable by all users.
+            if folder.user_permission != "edit":
+                continue
+
+            parts = []
+            current = folder
+            while current and current.type == "folder":
+                parts.append(current.name)
+                current = current.folder_id
+            full_path = "/".join(reversed(parts))
+            result.append({"id": folder.id, "display_name": full_path})
+
+        result.sort(key=lambda f: f["display_name"])
+        return result
 
     @http.route("/onlyoffice/template/documents/save", auth="user", type="json")
     def save_to_documents(self, template_id, record_ids, folder_id):
@@ -599,8 +610,8 @@ class OnlyofficeTemplate_Connector(http.Controller):
             folder_id,
         )
         try:
-            folder = request.env["documents.folder"].browse(int(folder_id))
-            if not folder.exists() or not folder.has_write_access:
+            folder = request.env["documents.document"].browse(int(folder_id))
+            if not folder.exists() or folder.type != "folder" or folder.user_permission != "edit":
                 raise Exception("Access denied to the selected folder")
         except KeyError:
             raise Exception("Documents module is not installed")  # noqa: B904

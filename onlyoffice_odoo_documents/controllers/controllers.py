@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from werkzeug.exceptions import Forbidden
 
 from odoo import http
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 from odoo.http import request
 from odoo.tools.json import scriptsafe
 from odoo.tools.translate import _
@@ -27,7 +27,7 @@ from odoo.addons.onlyoffice_odoo.utils import (
     url_utils,
 )
 
-from ..models.onlyoffice_odoo_documents import SAVING_ROLES
+from ..models.onlyoffice_odoo_documents import SAVING_ROLES, onlyoffice_role
 from .spreadsheet_docbuilder import (
     XLSX_MIMETYPE,
     SpreadsheetDocBuilder,
@@ -50,65 +50,62 @@ _formula_evaluator = SpreadsheetFormulaEvaluator()
 _docbuilder = SpreadsheetDocBuilder(_formula_evaluator)
 
 
-def _can_write(document):
-    """Whether the current user may write the document in Odoo."""
-    try:
-        document.check_access_rights("write")
-        document.check_access_rule("write")
-    except AccessError:
-        return False
-    return True
+# From the least to the most: a document on the page of a shared folder gets the lower of its role and the folder's.
+_ROLE_RANK = {
+    role: rank
+    for rank, role in enumerate(("none", "view", "form_filling", "commenter", "reviewer", "custom_filter", "edit"))
+}
 
 
 def _get_document_share_role(document):
     """The ONLYOFFICE role of the current user on a document, by the same rule as when it is opened."""
-    return request.env["onlyoffice.odoo.documents"]._get_user_role(document, request.env.user, _can_write(document))
+    return request.env["onlyoffice.odoo.documents"]._get_user_role(
+        document, request.env.user, document.has_access("write")
+    )
 
 
-# The ONLYOFFICE roles from the least to the most.
-_ROLE_RANK = {
-    role: rank
-    for rank, role in enumerate(("none", "viewer", "form_filling", "commenter", "reviewer", "custom_filter", "editor"))
-}
+def _get_link_role(document):
+    """The role a share link of a document or folder gives: its ONLYOFFICE role, otherwise that of Odoo."""
+    access = request.env["onlyoffice.odoo.documents.access"].sudo().search([("document_id", "=", document.id)], limit=1)
+    return onlyoffice_role(access.link_access) or document.sudo().access_via_link or "none"
 
 
-def _get_share_link_role(document, user):
+def _get_share_link_role(document, user, folder=None):
     """The ONLYOFFICE role of whoever opens a document through a share link: "none" closes it.
 
-    A user with a role of their own on the document gets it within their rights of Odoo, as in the app (a role that
-    saves the file needs the right to write it); the link gives them at least what it gives anybody.
+    On the page of a shared folder the document keeps its own role; that of the folder is the most it gets. A user
+    with a role of their own on the document gets it within their rights of Odoo, as in the app (an expired invitation
+    gives nothing, a role that saves the file may need the right to write it); the link gives them at least what it
+    gives anybody.
     """
-    access = request.env["onlyoffice.odoo.documents.access"].sudo().search([("document_id", "=", document.id)], limit=1)
-    role = access.link_access or "viewer"
+    role = _get_link_role(document)
+    if folder:
+        role = min(role, _get_link_role(folder), key=lambda r: _ROLE_RANK.get(r, 0))
     if user and not user._is_public():
         access_user = (
             request.env["onlyoffice.odoo.documents.access.user"]
             .sudo()
-            .search([("document_id", "=", document.id), ("user_id", "=", user.id)], limit=1)
+            .search([("document_id", "=", document.id), ("user_id", "=", user.partner_id.id)], limit=1)
         )
-        if access_user.role and access_user.role != "none":
-            own_role = request.env["onlyoffice.odoo.documents"]._get_role_within_odoo_rights(
-                document, user, _can_write(document.with_user(user))
-            )
+        roles = request.env["onlyoffice.odoo.documents"]
+        # An invitation expired or removed gives nothing in Odoo, nor its ONLYOFFICE role: the link decides.
+        if onlyoffice_role(access_user.role) and roles._is_invited(document, user):
+            own_role = roles._get_role_within_odoo_rights(document, user, document.with_user(user).has_access("write"))
             role = max(role, own_role, key=lambda r: _ROLE_RANK.get(r, 0))
     # A frozen spreadsheet is only viewed.
-    return "viewer" if document.onlyoffice_frozen and role != "none" else role
+    return "view" if document.onlyoffice_frozen and role != "none" else role
 
 
-def _validate_document_for_convert(document, save_to_documents=False):
+def _validate_document_for_convert(document):
     """Validate access rights for converting a document, returning an error message or None."""
     try:
-        document.check_access_rule("read")
+        document.check_access("read")
     except AccessError:
         return _("You do not have access to this document")
 
     # A lock only keeps others from changing the document; converting reads it, as a download does.
     if _get_document_share_role(document) == "none":
         return _("You do not have access to this document")
-
-    # Refused before the conversion runs; creating the copy still checks the rights of Odoo.
-    if save_to_documents and not document.folder_id.has_write_access:
-        return _("You do not have permission to create documents in this workspace")
 
     return None
 
@@ -117,10 +114,22 @@ class OnlyofficeDocuments_Connector(http.Controller):
     @http.route("/onlyoffice/documents/folders", auth="user", methods=["POST"], type="json")
     def get_folders(self):
         """Return the workspaces the current user can create documents in."""
-        folders = request.env["documents.folder"].search_read(
-            [], ["id", "display_name", "has_write_access"], order="sequence, name"
-        )
-        return [{"display_name": f["display_name"], "id": f["id"]} for f in folders if f.get("has_write_access")]
+        folders = request.env["documents.document"].search([("type", "=", "folder")])
+        result = []
+        for folder in folders:
+            if folder.user_permission != "edit":
+                continue
+
+            parts = []
+            current = folder
+            while current and current.type == "folder":
+                parts.append(current.name)
+                current = current.folder_id
+            full_path = "/".join(reversed(parts))
+            result.append({"display_name": full_path, "id": folder.id})
+
+        result.sort(key=lambda f: f["display_name"])
+        return result
 
     @http.route("/onlyoffice/documents/file/create", auth="user", methods=["POST"], type="json")
     def post_file_create(self, folder_id, supported_format, title, url=None):
@@ -143,11 +152,22 @@ class OnlyofficeDocuments_Connector(http.Controller):
             else:
                 file_data = file_utils.get_default_file_template(request.env.user.lang, supported_format)
 
+            if folder_id in ["MY", "COMPANY", "SHARED", "TRASH", "RECENT"]:
+                folder_id_value = False
+                if folder_id == "COMPANY":
+                    owner_id = request.env.ref("base.user_root").id
+                else:
+                    owner_id = request.env.user.id
+            else:
+                folder_id_value = int(folder_id)
+                owner_id = request.env.user.id
+
             data = {
                 "name": title + "." + supported_format,
                 "mimetype": file_utils.get_mime_by_ext(supported_format),
                 "raw": file_data,
-                "folder_id": int(folder_id),
+                "folder_id": folder_id_value,
+                "owner_id": owner_id,
             }
 
             # No ONLYOFFICE roles: the rights of Odoo decide until the owner sets some. Record rules are checked
@@ -171,11 +191,13 @@ class OnlyofficeDocuments_Connector(http.Controller):
 
         try:
             document = request.env["documents.document"].browse(int(document_id)).exists()
+            # A shortcut converts the document it points to, as Odoo downloads it.
+            document = document.sudo().shortcut_document_id.sudo(False) or document
             if not document:
                 result["error"] = _("Document not found")
                 return json.dumps(result)
 
-            access_error = _validate_document_for_convert(document, save_to_documents)
+            access_error = _validate_document_for_convert(document)
             if access_error:
                 result["error"] = access_error
                 return json.dumps(result)
@@ -198,7 +220,10 @@ class OnlyofficeDocuments_Connector(http.Controller):
                 title = document.name
             else:
                 source_ext = file_utils.get_file_ext(attachment.name) or file_utils.get_ext_by_mime(attachment.mimetype)
-                title = file_utils.get_file_title_without_ext(attachment.name)
+                # The name of the document, renamed in Odoo maybe (its attachment keeps the former name).
+                title = document.name
+                if source_ext and title.lower().endswith(f".{source_ext}"):
+                    title = title[: -len(source_ext) - 1]
             target_format = (target_format or "").lower()
 
             allowed_formats = []
@@ -273,24 +298,34 @@ class OnlyofficeDocuments_Connector(http.Controller):
             new_name = f"{title}.{target_format}"
 
             if save_to_documents:
-                # The rights of Odoo decide whether the user may create it next to the source.
+                # As "Duplicate" of Odoo: next to the source when the user may create there, otherwise in their
+                # "My Drive", with the access of the source rather than that of the folder.
+                mimetype = file_utils.get_mime_by_ext(target_format) or (
+                    guess_type(new_name)[0] or "application/octet-stream"
+                )
+                values = {
+                    "name": new_name,
+                    "lock_uid": False,
+                    "onlyoffice_spreadsheet_source_id": False,
+                    "onlyoffice_spreadsheet_metadata": False,
+                    "onlyoffice_spreadsheet_metadata_checked": False,
+                }
+                if is_spreadsheet:
+                    # The copy of an Odoo Spreadsheet is a file: not a spreadsheet, without its data and revisions.
+                    values.update(handler=False, spreadsheet_data=False, mimetype=mimetype)
                 try:
                     with request.env.cr.savepoint():
-                        new_document = request.env["documents.document"].create(
-                            {
-                                "name": new_name,
-                                "raw": converted_data,
-                                "mimetype": file_utils.get_mime_by_ext(target_format)
-                                or (guess_type(new_name)[0] or "application/octet-stream"),
-                                "folder_id": document.folder_id.id,
-                            }
+                        new_document = document.copy(values)
+                        new_document.attachment_id.write(
+                            {"name": new_name, "raw": converted_data, "mimetype": mimetype}
                         )
-                except AccessError:
+                except (AccessError, UserError):
                     result["error"] = _("You do not have permission to create documents in this workspace")
                     return json.dumps(result)
 
                 result["saved"] = True
                 result["document_id"] = new_document.id
+                result["folder_id"] = new_document.folder_id.id
             else:
                 result["saved"] = False
                 result["filename"] = new_name
@@ -316,6 +351,8 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
         document = None
         if document_id:
             document = request.env["documents.document"].browse(int(document_id))
+            # A shortcut opens the document it points to, as in Odoo.
+            document = document.sudo().shortcut_document_id.sudo(False) or document
         elif attachment_id:
             attachment = request.env["ir.attachment"].browse(int(attachment_id))
             if attachment.exists() and attachment.res_model == "documents.document":
@@ -339,19 +376,15 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
 
         return config
 
-    @http.route(
-        ["/onlyoffice/documents/share/<int:share_id>/<access_token>/<int:document_id>"], type="http", auth="public"
-    )
-    def render_shared_document_editor(self, document_id=None, access_token=None, share_id=None):
+    @http.route(["/onlyoffice/documents/share/<access_token>/"], type="http", auth="public")
+    def render_shared_document_editor(self, access_token=None, folder_token=None):
         try:
-            document = None
-            if share_id:
-                share = request.env["documents.share"].sudo().browse(int(share_id))
-                document = share._get_documents_and_check_access(access_token, [int(document_id)], operation="read")
+            document = ShareRoute._from_access_token(access_token, skip_log=True)
+
             if not document or not document.exists():
                 raise request.not_found()
 
-            values = self.prepare_share_editor(document, access_token, share_id)
+            values = self.prepare_share_editor(document, access_token, folder_token=folder_token)
             values["editorConfig"] = scriptsafe.dumps(values["editorConfig"])
             try:
                 session_info = request.env["ir.http"].get_frontend_session_info()
@@ -374,11 +407,14 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
 
     def prepare_document_editor(self, document_id, access_token):
         document = request.env["documents.document"].browse(int(document_id))
+        # A shortcut opens the document it points to, as in Odoo.
+        document = document.sudo().shortcut_document_id.sudo(False) or document
+        document_id = document.id
         if document.is_locked and document.lock_uid.id != request.env.user.id:
             _logger.error("Document is locked by another user")
             raise Forbidden()
         try:
-            document.check_access_rule("read")
+            document.check_access("read")
         except AccessError:
             _logger.error("User has no read access rights to open this document")
             raise Forbidden()  # noqa: B904
@@ -388,12 +424,13 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
             _logger.error("Current document has no attachments")
             raise Forbidden()
 
+        # The name of the document: renamed in Odoo, its attachment keeps the former name.
         try:
-            document.check_access_rule("write")
-            editor_values = self.prepare_editor_values(attachment, access_token, True)
+            document.check_access("write")
+            editor_values = self.prepare_editor_values(attachment, access_token, True, title=document.name)
         except AccessError:
             _logger.debug("Current user has no write access")
-            editor_values = self.prepare_editor_values(attachment, access_token, False)
+            editor_values = self.prepare_editor_values(attachment, access_token, False, title=document.name)
 
         # Add document_id and security token for ODOO custom functions
         editor_values["document_id"] = document_id
@@ -417,10 +454,19 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
 
         return editor_values
 
-    def prepare_share_editor(self, document, access_token, share_id):
+    @staticmethod
+    def _get_shared_folder(folder_token, document):
+        """The shared folder of ``folder_token`` when ``document`` is directly in it, otherwise None."""
+        folder = ShareRoute._from_access_token(folder_token, skip_log=True)
+        if not folder or not folder.exists() or folder.type != "folder" or document.folder_id != folder:
+            return None
+        return folder
+
+    def prepare_share_editor(self, document, access_token, folder_token=None):
+        folder = self._get_shared_folder(folder_token, document) if folder_token else None
         public_user = request.env.ref("base.public_user")
         current_user = request.env.user
-        role = _get_share_link_role(document, current_user)
+        role = _get_share_link_role(document, current_user, folder) if folder or not folder_token else "none"
         if role == "none":
             raise AccessError(_("User has no read access rights to open this document"))
 
@@ -431,6 +477,8 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
         odoo_url = config_utils.get_base_or_odoo_url(request.env)
 
         filename = self.filter_xss(data["name"])
+        # The name of the document: renamed in Odoo, its attachment keeps the former name.
+        title = self.filter_xss(document.sudo().name) or filename
         access_token = access_token.decode("utf-8") if isinstance(access_token, bytes) else access_token
         document_type = file_utils.get_file_type(filename)
         is_mobile = bool(re.search(_mobile_regex, request.httprequest.headers.get("User-Agent"), re.IGNORECASE))
@@ -441,8 +489,8 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
             "type": "mobile" if is_mobile else "desktop",
             "documentType": document_type,
             "document": {
-                "title": filename,
-                "url": odoo_url + "document/download/" + str(share_id) + "/" + access_token + "/" + str(document.id),
+                "title": title,
+                "url": odoo_url + "documents/content/" + access_token,
                 "fileType": file_utils.get_file_ext(filename),
                 "key": key,
                 "permissions": {"edit": False},
@@ -455,7 +503,7 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
             },
         }
 
-        if role == "viewer":
+        if role == "view":
             root_config["editorConfig"]["mode"] = "view"
             root_config["document"]["permissions"]["edit"] = False
         elif role == "commenter":
@@ -466,7 +514,7 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
             root_config["editorConfig"]["mode"] = "edit"
             root_config["document"]["permissions"]["edit"] = False
             root_config["document"]["permissions"]["review"] = True
-        elif role == "editor":
+        elif role == "edit":
             root_config["editorConfig"]["mode"] = "edit"
             root_config["document"]["permissions"]["edit"] = True
         elif role == "form_filling":
@@ -484,23 +532,16 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
                 request.env, {"id": token_user.id}, config_utils.get_internal_jwt_secret(request.env)
             )
             security_token = security_token.decode("utf-8") if isinstance(security_token, bytes) else security_token
-            root_config["editorConfig"]["callbackUrl"] = (
-                odoo_url
-                + "onlyoffice/documents/share/callback/"
-                + str(share_id)
-                + "/"
-                + access_token
-                + "/"
-                + str(document.id)
-                + "/"
-                + security_token
-            )
+            callback_url = odoo_url + "onlyoffice/documents/share/callback/" + access_token + "/" + security_token
+            if folder:
+                callback_url += "?folder_token=" + folder_token
+            root_config["editorConfig"]["callbackUrl"] = callback_url
 
         if jwt_utils.is_jwt_enabled(request.env):
             root_config["token"] = jwt_utils.encode_payload(request.env, root_config)
 
         return {
-            "docTitle": filename,
+            "docTitle": title,
             "docIcon": f"/onlyoffice_odoo/static/description/editor_icons/{document_type}.ico",
             "docApiJS": f"{docserver_url}web-apps/apps/api/documents/api.js?shardkey={key}",
             "customFunctionsJS": file_utils.get_custom_functions_url(),
@@ -508,23 +549,26 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
         }
 
     @http.route(
-        "/onlyoffice/documents/share/callback/<int:share_id>/<access_token>/<int:document_id>/<oo_security_token>",
+        "/onlyoffice/documents/share/callback/<access_token>/<oo_security_token>",
         auth="public",
         methods=["POST"],
         type="http",
         csrf=False,
     )
-    def share_callback(self, share_id, access_token, document_id, oo_security_token):
+    def share_callback(self, access_token, oo_security_token, folder_token=None):
         response_json = {"error": 0}
 
         try:
             body = request.get_json_data()
             user = self.get_user_from_token(oo_security_token)
-            share = request.env["documents.share"].sudo().browse(int(share_id))
-            document = share._get_documents_and_check_access(access_token, [int(document_id)], operation="read")
+            document = ShareRoute._from_access_token(access_token, skip_log=True)
+
+            if not document or not document.exists():
+                raise request.not_found()
 
             # The same roles as the editor got a callback URL for.
-            if _get_share_link_role(document, user) not in SAVING_ROLES:
+            folder = self._get_shared_folder(folder_token, document) if folder_token else None
+            if (folder_token and not folder) or _get_share_link_role(document, user, folder) not in SAVING_ROLES:
                 raise Exception("No access rights to overwrite this document for access via share link")
 
             attachment = request.env["ir.attachment"].sudo().browse([document.attachment_id.id]).exists().ensure_one()
@@ -550,13 +594,9 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
                 file_url = body.get("url")
                 datas = base64.encodebytes(onlyoffice_urlopen(file_url, env=request.env).read())
                 document = request.env["documents.document"].sudo().browse(int(attachment.res_id))
-                document.with_user(user).sudo().write(
-                    {
-                        "name": attachment.name,
-                        "datas": datas,
-                        "mimetype": guess_type(file_url)[0],
-                    }
-                )
+                # The file only: the name of the document may have been changed in Odoo since it was opened.
+                document.with_user(user).sudo().write({"datas": datas, "mimetype": guess_type(file_url)[0]})
+                document.sudo().message_post(body=_("Document edited by %(user)s", user=user.name))
 
         except Exception as ex:
             response_json["error"] = 1
@@ -570,35 +610,34 @@ class OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector):
 
 
 class OnlyOfficeShareRoute(ShareRoute):
-    @http.route(["/document/share/<int:share_id>/<token>"], type="http", auth="public", website=True)
-    def share_portal(self, share_id=None, token=None, **kwargs):
-        response = super(OnlyOfficeShareRoute, self).share_portal(share_id, token, **kwargs)  # noqa: UP008
+    @http.route("/documents/<access_token>", type="http", auth="public")
+    def documents_home(self, access_token):
+        response = super(OnlyOfficeShareRoute, self).documents_home(access_token)  # noqa: UP008
 
-        if not hasattr(response, "qcontext"):
+        document_sudo = self._from_access_token(access_token)
+
+        if not request.env.user._is_public() or not hasattr(response, "qcontext"):
             return response
 
-        share = http.request.env["documents.share"].sudo().browse(share_id)
         qcontext = response.qcontext
 
-        if share.type == "domain":
+        if document_sudo.type == "binary" and document_sudo.attachment_id:
+            can_view = file_utils.can_view(document_sudo.name)
+            if can_view:
+                qcontext["onlyoffice_supported"] = True
+
+        if document_sudo.type == "folder":
             data = []
-            for document in qcontext["document_ids"]:
+            sub_documents_sudo = ShareRoute._get_folder_children(document_sudo)
+            for document in sub_documents_sudo:
                 data.append({"document": document, "onlyoffice_supported": file_utils.can_view(document.name)})
             qcontext["onlyoffice_supported"] = data
-
-        elif response.qcontext.get("is_files_shared"):
-            document = qcontext.get("document_ids") and qcontext["document_ids"][0] or None
-
-            if document and len(qcontext["document_ids"]) == 1:
-                can_view = file_utils.can_view(document.name)
-                if can_view:
-                    qcontext["onlyoffice_supported"] = True
 
         return response
 
     @http.route(["/Products/Files/", "/Products/Files"], auth="user", methods=["GET"], type="http")
     def desktop_editor_redirect(self, **kwargs):
-        return request.redirect("/web#action=documents.document_action&menu_id=documents.menu_root")
+        return request.redirect("/odoo/action-documents.document_action")
 
     @http.route("/onlyoffice/documents/convert_spreadsheet_via_docbuilder", auth="user", methods=["POST"], type="json")
     def convert_spreadsheet_via_docbuilder(
@@ -678,7 +717,7 @@ class OnlyOfficeShareRoute(ShareRoute):
                 return {"error": "Token/document mismatch"}
             user = request.env["res.users"].sudo().browse(token_uid)
             document = request.env["documents.document"].with_user(user).browse(int(document_id))
-            document.check_access_rule("read")
+            document.check_access("read")
         except AccessError:
             _logger.warning("evaluate_formulas_batch: access denied for uid=%s doc=%s", token_uid, document_id)
             return {"error": "Access denied"}

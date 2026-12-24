@@ -1,10 +1,25 @@
 # Copyright (C) 2026 Ascensio System SIA
 
-from odoo import _, api, models
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 
-# ONLYOFFICE roles that save the file (edits, comments, review, filled forms); they need the right to write in Odoo.
-SAVING_ROLES = ("editor", "custom_filter", "commenter", "reviewer", "form_filling")
+from odoo.addons.onlyoffice_odoo.utils import jwt_utils
+
+# ONLYOFFICE roles that save the file: the editor gets a callback URL for them.
+SAVING_ROLES = ("edit", "custom_filter", "commenter", "reviewer", "form_filling")
+# Saving roles that only add comments, suggested changes or form data: they save with the right to read in Odoo.
+COMMENTING_ROLES = ("commenter", "reviewer", "form_filling")
+# Roles that Odoo does not have: only these are kept in the ONLYOFFICE rows, Odoo keeps none / view / edit itself.
+ONLYOFFICE_ONLY_ROLES = ("commenter", "reviewer", "form_filling", "custom_filter")
+
+
+def onlyoffice_role(role):
+    """``role`` if it is one Odoo does not have, else False.
+
+    Odoo keeps none / view / edit itself: such a value in an ONLYOFFICE row was written by an older version and would
+    hide the current rights of Odoo.
+    """
+    return role if role in ONLYOFFICE_ONLY_ROLES else False
 
 
 class OnlyofficeDocuments(models.Model):
@@ -15,103 +30,90 @@ class OnlyofficeDocuments(models.Model):
     def _get_user_role(self, document, user, can_write):
         """ONLYOFFICE role of an internal user on a document, "none" when ONLYOFFICE is turned off for them.
 
-        ONLYOFFICE roles are added to the rights of Odoo: a role that saves the file works only with the right to
-        write in Odoo (``can_write``), otherwise the user views. Without a role of their own and without a role for
-        internal users, the rights of Odoo decide. A frozen spreadsheet is only viewed.
+        ONLYOFFICE roles are added to the rights of Odoo. Edit and custom filter need the right to write in Odoo
+        (``can_write``). Commenting roles save with the right to read, as their save is checked by the Document
+        Server: only with JWT, which signs it. Otherwise the user views. Without an ONLYOFFICE role of their own and
+        without one for internal users, the rights of Odoo decide. A frozen spreadsheet
+        is only viewed.
         """
         role = self._get_role_within_odoo_rights(document, user, can_write)
-        return "viewer" if document.onlyoffice_frozen and role != "none" else role
+        return "view" if document.onlyoffice_frozen and role != "none" else role
 
     @api.model
     def _get_role_within_odoo_rights(self, document, user, can_write):
         """The role of ``_get_user_role`` before the frozen rule."""
+        commenting_saves = jwt_utils.is_jwt_enabled(self.env)
 
         def within_odoo_rights(role):
-            return "viewer" if role in SAVING_ROLES and not can_write else role
+            if can_write or role not in SAVING_ROLES or (role in COMMENTING_ROLES and commenting_saves):
+                return role
+            return "view"
 
         if document.owner_id == user:
-            return "editor" if can_write else "viewer"
-        access_user = (
-            self.env["onlyoffice.odoo.documents.access.user"]
-            .sudo()
-            .search([("document_id", "=", document.id), ("user_id", "=", user.id)], limit=1)
-        )
-        if access_user.role:
-            return within_odoo_rights(access_user.role)
+            return "edit" if can_write else "view"
+        # A role of their own comes with a live invitation of Odoo: one expired, or removed (by the autovacuum of
+        # expired ones, or from a folder), gives nothing in Odoo, nor its ONLYOFFICE role.
+        if self._is_invited(document, user):
+            access_user = (
+                self.env["onlyoffice.odoo.documents.access.user"]
+                .sudo()
+                .search([("document_id", "=", document.id), ("user_id", "=", user.partner_id.id)], limit=1)
+            )
+            if onlyoffice_role(access_user.role):
+                return within_odoo_rights(access_user.role)
+            return "edit" if can_write else "view"
         access = (
             self.env["onlyoffice.odoo.documents.access"].sudo().search([("document_id", "=", document.id)], limit=1)
         )
-        if access.internal_users:
+        if onlyoffice_role(access.internal_users):
             return within_odoo_rights(access.internal_users)
-        return "editor" if can_write else "viewer"
+        return "edit" if can_write else "view"
 
     @api.model
-    def advanced_share_data(self, vals):
-        document_id = vals.get("document_id")
-        if not document_id:
-            raise AccessError(_("No document selected for sharing."))
+    def _is_invited(self, document, user):
+        """Whether ``user`` is a member of ``document`` in Odoo: a row of its access with a role, not expired."""
+        odoo_access = document.sudo().access_ids.filtered(lambda a: a.partner_id == user.partner_id)[:1]
+        expired = odoo_access.expiration_date and odoo_access.expiration_date < fields.Datetime.now()
+        return bool(odoo_access.role) and not expired
 
-        if len(document_id) > 1:
-            raise AccessError(_("Please select only one document for advanced sharing."))
+    @api.model
+    def _forget_former_members(self, documents):
+        """Drops the ONLYOFFICE roles of the users who are no longer members of ``documents`` in Odoo.
 
-        is_admin = self.env.user.has_group("base.group_system")
-        document = self.env["documents.document"].browse(document_id)
-        if not is_admin and document.owner_id != self.env.user:
-            raise AccessError(_("Only the owner or administrator can share documents."))
-
-        ext = document.name.split(".")[-1].lower() if "." in document.name else ""
-
-        if ext not in ["docx", "xlsx", "pptx", "pdf"]:
-            raise AccessError(_("Incorrect file type for advanced sharing. Please select a different document."))
-
-        roles = self._get_available_roles(document.name)
-
-        # Users do not read the roles themselves (the rows name documents they may not see): read for the owner or
-        # an administrator, checked above.
-        access = (
-            self.env["onlyoffice.odoo.documents.access"].sudo().search([("document_id", "=", document_id)], limit=1)
-        )
-
-        users_access = []
-        for user_access in (
-            self.env["onlyoffice.odoo.documents.access.user"].sudo().search([("document_id", "=", document_id)])
-        ):
-            users_access.append(
-                {
-                    "user": {
-                        "id": user_access.user_id.id,
-                        "name": user_access.user_id.name,
-                        "email": user_access.user_id.email,
-                    },
-                    "role": {
-                        "id": user_access.id,
-                        "role": user_access.role,
-                    },
-                }
-            )
-
-        return {
-            "document": {
-                "id": document.id,
-                "text": document.name,
-            },
-            "internal_users": access.internal_users or False,
-            "internal_users_roles": roles,
-            "link_access": access.link_access or False,
-            "link_access_roles": roles,
-            "users_access": users_access,
-            "users_access_roles": roles,
+        Odoo removes a member without the ORM at times (from a folder and everything in it): a role left behind would
+        come back with a later invitation given another way (to the folder above, say). An expired invitation keeps
+        its role, which a new expiration date gives back.
+        """
+        rows = self.env["onlyoffice.odoo.documents.access.user"].sudo().search([("document_id", "in", documents.ids)])
+        if not rows:
+            return
+        members = {
+            (access.document_id.id, access.partner_id.id)
+            for access in self.env["documents.access"]
+            .sudo()
+            .search([("document_id", "in", rows.document_id.ids), ("role", "!=", False)])
         }
+        rows.filtered(lambda row: (row.document_id.id, row.user_id.id) not in members).unlink()
+
+    @api.model
+    def _saves_with_read_access(self, document):
+        """Whether the current user saves the document with only the right to read it: a commenting role.
+
+        Checked again at save time, as the role may have changed since the editor was opened.
+        """
+        if not jwt_utils.is_jwt_enabled(self.env) or not document.has_access("read") or document.is_locked:
+            return False
+        return self._get_user_role(document, self.env.user, False) in COMMENTING_ROLES
 
     def _get_available_roles(self, filename):
         ext = filename.split(".")[-1].lower() if "." in filename else ""
 
         roles = {
             "none": _("None"),
-            "viewer": _("Viewer"),
+            "view": _("Viewer"),
             "commenter": _("Commenter"),
             "reviewer": _("Reviewer"),
-            "editor": _("Editor"),
+            "edit": _("Editor"),
             "form_filling": _("Form Filling"),
             "custom_filter": _("Custom Filter"),
         }
@@ -133,8 +135,8 @@ class OnlyofficeDocuments(models.Model):
         else:
             roles = {
                 "none": _("None"),
-                "viewer": _("Viewer"),
-                "editor": _("Editor"),
+                "view": _("Viewer"),
+                "edit": _("Editor"),
             }
 
         return roles
@@ -145,62 +147,54 @@ class OnlyofficeDocuments(models.Model):
         if not document_id:
             raise AccessError(_("No document selected for sharing."))
 
-        if len(document_id) > 1:
-            raise AccessError(_("Please select only one document for advanced sharing."))
+        # Same rule as Documents' own sharing: whoever can edit the document can share it.
+        self.env["documents.document"].browse(document_id).check_access("write")
 
-        is_admin = self.env.user.has_group("base.group_system")
-        document = self.env["documents.document"].browse(document_id)
-        if not is_admin and document.owner_id != self.env.user:
-            raise AccessError(_("Only the owner or administrator can share documents."))
-
-        if document.onlyoffice_frozen:
+        if self.env["documents.document"].browse(document_id).onlyoffice_frozen:
             roles = [vals.get("internal_users"), vals.get("link_access")]
             roles += [user_access.get("role") for user_access in vals.get("user_accesses", [])]
-            if any(role not in (False, None, "", "viewer", "none") for role in roles):
+            if any(role not in (False, None, "", "view", "none") for role in roles):
                 raise UserError(_("The frozen spreadsheets are readonly."))
 
         # Roles are read-only for users: they are changed only here, after the check above.
         Access = self.env["onlyoffice.odoo.documents.access"].sudo()
         AccessUser = self.env["onlyoffice.odoo.documents.access.user"].sudo()
 
+        # Only the roles Odoo does not have are kept: Odoo keeps the others itself.
+        roles = {
+            "internal_users": onlyoffice_role(vals.get("internal_users")),
+            "link_access": onlyoffice_role(vals.get("link_access")),
+        }
         access = Access.search([("document_id", "=", document_id)], limit=1)
         if not access:
-            access = Access.create(
-                {
-                    "document_id": document_id[0],
-                    "internal_users": vals.get("internal_users") or False,
-                    "link_access": vals.get("link_access") or False,
-                }
-            )
+            access = Access.create({"document_id": document_id, **roles})
         else:
-            access.write(
-                {
-                    "internal_users": vals.get("internal_users") or False,
-                    "link_access": vals.get("link_access") or False,
-                }
-            )
+            access.write(roles)
+
+        users_to_remove = vals.get("users_to_remove", [])
+        if users_to_remove:
+            AccessUser.search([("document_id", "=", document_id), ("user_id", "in", users_to_remove)]).unlink()
 
         user_accesses = vals.get("user_accesses", [])
-        current_accesses = AccessUser.search([("document_id", "=", document_id)])
-
-        existing_accesses = {acc.user_id.id: acc for acc in current_accesses}
-        new_user_ids = {ua["user_id"] for ua in user_accesses}
+        existing_accesses = AccessUser.search([("document_id", "=", document_id)]).mapped("user_id.id")
 
         for user_data in user_accesses:
-            user_id = user_data["user_id"]
-            if user_id in existing_accesses:
-                existing_accesses[user_id].write({"role": user_data["role"]})
-            else:
-                AccessUser.create(
-                    {
-                        "document_id": document_id[0],
-                        "user_id": user_id,
-                        "role": user_data["role"],
-                    }
+            role = onlyoffice_role(user_data.get("role"))
+            if not role:
+                AccessUser.search([("document_id", "=", document_id), ("user_id", "=", user_data["user_id"])]).unlink()
+                continue
+            if user_data["user_id"] in existing_accesses:
+                AccessUser.search([("document_id", "=", document_id), ("user_id", "=", user_data["user_id"])]).write(
+                    {"role": role}
                 )
-
-        to_remove = set(existing_accesses.keys()) - new_user_ids
-        if to_remove:
-            current_accesses.filtered(lambda a: a.user_id.id in to_remove).unlink()
+            else:
+                if self.env["res.partner"].search_count([("id", "=", user_data["user_id"])]):
+                    AccessUser.create(
+                        {
+                            "document_id": document_id,
+                            "user_id": user_data["user_id"],
+                            "role": role,
+                        }
+                    )
 
         return True

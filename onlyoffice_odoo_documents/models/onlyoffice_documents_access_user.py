@@ -8,14 +8,14 @@ class OnlyofficeDocumentsAccessUser(models.Model):
     _description = "ONLYOFFICE Documents Access Users"
 
     document_id = fields.Many2one("documents.document", required=True, ondelete="cascade")
-    user_id = fields.Many2one("res.users", required=True)
+    user_id = fields.Many2one("res.partner", required=True)
     role = fields.Selection(
         [
             ("none", "None"),
-            ("viewer", "Viewer"),
+            ("view", "Viewer"),
             ("commenter", "Commenter"),
             ("reviewer", "Reviewer"),
-            ("editor", "Editor"),
+            ("edit", "Editor"),
             ("form_filling", "Form Filling"),
             ("custom_filter", "Custom Filter"),
         ],

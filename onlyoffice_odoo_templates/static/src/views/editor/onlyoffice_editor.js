@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Ascensio System SIA
 
 import { cookie } from "@web/core/browser/cookie"
+import { router } from "@web/core/browser/router"
 import { _t } from "@web/core/l10n/translation"
+import { rpc } from "@web/core/network/rpc"
 import { registry } from "@web/core/registry"
 import { useBus, useService } from "@web/core/utils/hooks"
 import { ExportData } from "./onlyoffice_editor_export_data"
@@ -13,10 +15,10 @@ class TemplateEditor extends Component {
   setup() {
     super.setup(...arguments)
     this.orm = useService("orm")
-    this.rpc = useService("rpc")
+    this.rpc = rpc
     this.ExportData = ExportData
     this.notificationService = useService("notification")
-    this.router = useService("router")
+    this.router = router
 
     this.state = useState({
       resModel: "",

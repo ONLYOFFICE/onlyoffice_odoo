@@ -34,6 +34,7 @@ export async function postFileToNewChannel(page: Page, odoo: Odoo, file: string 
     ],
     { fields: ["checksum"] },
   )
-  const openButton = page.locator(".o-mail-Message").getByRole("button", { name: "Open in ONLYOFFICE" })
+  // In 18.0 the title is on the aside that wraps the button, not on the button itself.
+  const openButton = page.locator(".o-mail-Message").getByTitle("Open in ONLYOFFICE").getByRole("button")
   return { openButton, attachment } satisfies PostedFile
 }

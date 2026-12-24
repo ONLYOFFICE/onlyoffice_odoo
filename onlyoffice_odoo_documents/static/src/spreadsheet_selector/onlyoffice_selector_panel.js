@@ -18,19 +18,17 @@ export class OnlyofficeSelectorPanel extends SpreadsheetSelectorPanel {
    */
   async _fetchSpreadsheets() {
     const { limit, offset } = this.state.pagerProps
-    this.state.spreadsheets = await this.keepLast.add(
-      this.orm.call("documents.document", "get_onlyoffice_spreadsheets_to_display", [this.domain], {
-        limit,
-        offset,
-      }),
+    const [records, total] = await this.keepLast.add(
+      Promise.all([
+        this.orm.call("documents.document", "get_onlyoffice_spreadsheets_to_display", [this.domain], {
+          limit,
+          offset,
+        }),
+        this.orm.call("documents.document", "get_onlyoffice_spreadsheets_count", [this.domain]),
+      ]),
     )
-  }
-
-  /**
-   * @override
-   */
-  async _fetchPagerTotal() {
-    return this.orm.call("documents.document", "get_onlyoffice_spreadsheets_count", [this.domain])
+    this.state.spreadsheets = records
+    this.state.pagerProps.total = total
   }
 
   /**

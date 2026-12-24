@@ -1,10 +1,12 @@
 /** @odoo-module **/
 // Copyright (C) 2026 Ascensio System SIA
 
+import { DocumentsPermissionPanel } from "@documents/components/documents_permission_panel/documents_permission_panel"
 import { Dialog } from "@web/core/dialog/dialog"
 
 import { useHotkey } from "@web/core/hotkeys/hotkey_hook"
 import { _t } from "@web/core/l10n/translation"
+import { rpc } from "@web/core/network/rpc"
 import { KeepLast } from "@web/core/utils/concurrency"
 import { useService, useAutofocus } from "@web/core/utils/hooks"
 import { getDefaultConfig } from "@web/views/view"
@@ -14,11 +16,12 @@ const { Component, useState, useSubEnv } = owl
 export class CreateDialog extends Component {
   setup() {
     this.orm = useService("orm")
-    this.rpc = useService("rpc")
+    this.rpc = rpc
     this.viewService = useService("view")
     this.notificationService = useService("notification")
     this.actionService = useService("action")
     this.inputRef = useAutofocus()
+    this.dialogService = useService("dialog")
 
     this.data = this.env.dialogData
     useHotkey("escape", () => this.data.close())
@@ -71,7 +74,8 @@ export class CreateDialog extends Component {
       if (configureAccess) {
         await new Promise((resolve) => setTimeout(resolve, 500))
         this.data.close()
-        this.props.onShare([result.document_id])
+        const document = { id: result.document_id }
+        this.dialogService.add(DocumentsPermissionPanel, { document })
       } else {
         const isDesktopEditor = navigator.userAgent.includes("AscDesktopEditor")
         const { same_tab } = JSON.parse(await this.orm.call("onlyoffice.odoo", "get_same_tab"))

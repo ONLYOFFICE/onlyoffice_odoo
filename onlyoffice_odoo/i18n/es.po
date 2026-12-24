@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 17.0+e-20250918\n"
+"Project-Id-Version: Odoo Server 18.0+e-20250520\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-11-12 12:48+0000\n"
-"PO-Revision-Date: 2025-11-12 12:48+0000\n"
+"POT-Creation-Date: 2025-11-12 16:18+0000\n"
+"PO-Revision-Date: 2025-11-12 16:18+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -57,29 +57,24 @@ msgstr "Acerca de"
 #. module: onlyoffice_odoo
 #. odoo-python
 #: code:addons/onlyoffice_odoo/controllers/main.py:0
-#, python-format
 msgid "Attachment not found"
 msgstr "Archivo adjunto no encontrado"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Cancel"
 msgstr "Cancelar"
 
 #. module: onlyoffice_odoo
 #. odoo-python
 #: code:addons/onlyoffice_odoo/controllers/main.py:0
-#: code:addons/onlyoffice_odoo/controllers/main.py:0
-#, python-format
 msgid "Cannot read attachment"
 msgstr "No se puede leer el archivo adjunto"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Categories"
 msgstr "Categorías"
 
@@ -96,7 +91,6 @@ msgstr "Conectarse al servidor demo de ONLYOFFICE Docs"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Create"
 msgstr "Crear"
 
@@ -124,7 +118,6 @@ msgstr "Mostrar nombre"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Document"
 msgstr "Documento"
 
@@ -151,50 +144,48 @@ msgstr "URL pública del Servidor de Documentos"
 #. module: onlyoffice_odoo
 #. odoo-python
 #: code:addons/onlyoffice_odoo/utils/conversion_utils.py:0
-#, python-format
 msgid "Document conversion service returned status %s"
 msgstr "El servicio de conversión de documentos devolvió el estado %s"
 
 #. module: onlyoffice_odoo
+#. odoo-python
+#: code:addons/onlyoffice_odoo/controllers/main.py:0
+msgid "Document edited by %(user)s"
+msgstr "Documento editado por %(user)s"
+
+#. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.js:0
-#, python-format
 msgid "Document templates"
 msgstr "Plantillas de documentos"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.js:0
-#, python-format
 msgid "Error loading forms"
 msgstr "Error al cargar los formularios"
 
 #. module: onlyoffice_odoo
 #. odoo-python
 #: code:addons/onlyoffice_odoo/controllers/main.py:0
-#: code:addons/onlyoffice_odoo/controllers/main.py:0
-#, python-format
 msgid "Expected JWT token"
 msgstr "Se esperaba un token JWT"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.js:0
-#, python-format
 msgid "Failed to load categories"
 msgstr "No se han podido cargar las categorías"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.js:0
-#, python-format
 msgid "Failed to load forms"
 msgstr "No se han podido cargar los formularios"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Form"
 msgstr "Formulario"
 
@@ -226,7 +217,6 @@ msgstr "Encabezado JWT"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Language"
 msgstr "Idioma"
 
@@ -243,21 +233,18 @@ msgstr "Última actualización"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Loading forms..."
 msgstr "Loading forms..."
 
 #. module: onlyoffice_odoo
 #. odoo-python
 #: code:addons/onlyoffice_odoo/controllers/main.py:0
-#, python-format
 msgid "Missing security token"
 msgstr "Falta el token de seguridad"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "No forms found"
 msgstr "No se han encontrado formularios"
 
@@ -285,7 +272,6 @@ msgstr "Clave secreta de ONLYOFFICE Docs"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/models/attachment_card_onlyoffice.js:0
-#, python-format
 msgid "ONLYOFFICE Docs server"
 msgstr "Servidor de ONLYOFFICE Docs"
 
@@ -301,7 +287,6 @@ msgstr "ONLYOFFICE Templates requiere un servidor de documentos con la licencia 
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/actions/documents_action.xml:0
 #: model_terms:ir.ui.view,arch_db:onlyoffice_odoo.onlyoffice_editor
-#, python-format
 msgid "ONLYOFFICE cannot be reached. Please contact admin."
 msgstr "ONLYOFFICE no puede ser alcanzado. Por favor, póngase en contacto con el administrador."
 
@@ -309,7 +294,6 @@ msgstr "ONLYOFFICE no puede ser alcanzado. Por favor, póngase en contacto con e
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/actions/documents_action.xml:0
 #: model_terms:ir.ui.view,arch_db:onlyoffice_odoo.onlyoffice_editor
-#, python-format
 msgid "ONLYOFFICE logo"
 msgstr "Logo de ONLYOFFICE"
 
@@ -327,7 +311,6 @@ msgstr "Abrir archivo en la misma pestaña"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/components/attachment_card_onlyoffice/attachment_card_onlyoffice.xml:0
-#, python-format
 msgid "Open in ONLYOFFICE"
 msgstr "Abrir en ONLYOFFICE"
 
@@ -339,23 +322,18 @@ msgstr "Otros"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Presentation"
 msgstr "Presentación"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Search..."
 msgstr "Búsqueda..."
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Select document"
 msgstr "Seleccionar documento"
 
@@ -372,14 +350,12 @@ msgstr "Ajustes"
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Spreadsheet"
 msgstr "Hoja de cálculo"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/models/attachment_card_onlyoffice.js:0
-#, python-format
 msgid ""
 "The 30-day test period is over, you can no longer connect to demo ONLYOFFICE"
 " Docs server"
@@ -395,30 +371,24 @@ msgstr "Esta aplicación permite crear, editar y colaborar en formularios rellen
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Try changing your search or filters"
 msgstr "Intente cambiar su búsqueda o filtros"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "Type"
 msgstr "Tipo"
 
 #. module: onlyoffice_odoo
 #. odoo-python
 #: code:addons/onlyoffice_odoo/controllers/main.py:0
-#: code:addons/onlyoffice_odoo/controllers/main.py:0
-#: code:addons/onlyoffice_odoo/controllers/main.py:0
-#, python-format
 msgid "User has no read access rights to open this document"
 msgstr "El usuario no tiene derechos de acceso de lectura para abrir este documento"
 
 #. module: onlyoffice_odoo
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo/static/src/views/form_gallery/form_gallery.xml:0
-#, python-format
 msgid "View all templates"
 msgstr "Ver todas las plantillas"
 

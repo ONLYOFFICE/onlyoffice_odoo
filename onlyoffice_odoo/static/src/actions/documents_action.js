@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Ascensio System SIA
 
 import { cookie } from "@web/core/browser/cookie"
+import { router } from "@web/core/browser/router"
+import { rpc } from "@web/core/network/rpc"
 import { registry } from "@web/core/registry"
 import { useService } from "@web/core/utils/hooks"
 
@@ -10,10 +12,10 @@ const { Component, onMounted } = owl
 export class DocumentsAction extends Component {
   setup() {
     super.setup()
-    this.rpc = useService("rpc")
+    this.rpc = rpc
     this.orm = useService("orm")
     this.actionService = useService("action")
-    this.router = useService("router")
+    this.router = router
 
     onMounted(async () => {
       try {

@@ -11,99 +11,72 @@
         </div>
         <div class="row mb-3 justify-content-end" t-if="!state.loading and !state.error">
           <div t-att-class="props.showType ? 'col-md-2' : 'col-md-3'">
-            <Dropdown class="'w-100'" togglerClass="'btn btn-light'">
-              <t t-set-slot="toggler">
+            <Dropdown>
+              <button class="btn btn-light">
                 <i class="me-1 fa fa-filter" />
                 <span class="o_dropdown_title" t-if="state.filter" t-esc="state.filter.name" />
-                <span class="o_dropdown_title" t-else="">
-                  Categories
-                </span>
-              </t>
-              <span
-                class="dropdown-item o_menu_item"
-                t-on-click="() => this.onFilterSelect(null)"
-                tabindex="0"
-                aria-checked="false"
-              >
-                View all templates
-              </span>
-              <t t-foreach="state.purposes" t-as="purpose" t-key="purpose.key">
-                <div role="separator" class="dropdown-divider" />
-                <span
-                  class="dropdown-item o_menu_item fw-bold"
-                  t-on-click="() => this.onFilterSelect({ name: purpose.name, purpose: purpose.key })"
-                  tabindex="0"
-                  aria-checked="false"
-                >
-                  <t t-esc="purpose.name" />
-                </span>
-                <t t-foreach="purpose.categories" t-as="category" t-key="category.id">
-                  <span
-                    class="dropdown-item o_menu_item ps-4"
-                    t-on-click="() => this.onFilterSelect({ name: category.name, category: category.id })"
-                    tabindex="0"
-                    aria-checked="false"
+                <span class="o_dropdown_title" t-else="">Categories</span>
+              </button>
+              <t t-set-slot="content">
+                <DropdownItem onSelected="() => this.onFilterSelect(null)">
+                    View all templates
+                </DropdownItem>
+                <t t-foreach="state.purposes" t-as="purpose" t-key="purpose.key">
+                  <div role="separator" class="dropdown-divider" />
+                  <DropdownItem
+                    class="'fw-bold'"
+                    onSelected="() => this.onFilterSelect({ name: purpose.name, purpose: purpose.key })"
                   >
-                    <t t-esc="category.name" />
-                  </span>
+                    <t t-esc="purpose.name" />
+                  </DropdownItem>
+                  <t t-foreach="purpose.categories" t-as="category" t-key="category.id">
+                    <DropdownItem
+                      class="'ps-4'"
+                      onSelected="() => this.onFilterSelect({ name: category.name, category: category.id })"
+                    >
+                      <t t-esc="category.name" />
+                    </DropdownItem>
+                  </t>
                 </t>
               </t>
             </Dropdown>
           </div>
           <t t-if="props.showType">
             <div class="col-md-2">
-              <Dropdown class="'w-100'" togglerClass="'btn btn-light'">
-                <t t-set-slot="toggler">
-                  <i class="me-1 fa fa-filter" />
-                  <span class="o_dropdown_title">
-                    Type
-                  </span>
+              <Dropdown>
+                <button class="btn btn-light">
+                  <i class="me-1 fa fa-filter me-1" />
+                  <span class="o_dropdown_title">Type</span>
+                </button>
+                <t t-set-slot="content">
+                  <DropdownItem onSelected="() => this.onChangeType('pdf')">
+                    Form
+                  </DropdownItem>
+                  <DropdownItem onSelected="() => this.onChangeType('docx')">
+                    Document
+                  </DropdownItem>
+                  <DropdownItem onSelected="() => this.onChangeType('xlsx')">
+                    Spreadsheet
+                  </DropdownItem>
+                  <DropdownItem onSelected="() => this.onChangeType('pptx')">
+                    Presentation
+                  </DropdownItem>
                 </t>
-                <span
-                  class="dropdown-item o_menu_item"
-                  t-on-click="() => this.onChangeType('pdf')"
-                  tabindex="0"
-                  aria-checked="false"
-                >
-                  Form
-                </span>
-                <span
-                  class="dropdown-item o_menu_item"
-                  t-on-click="() => this.onChangeType('docx')"
-                  tabindex="0"
-                  aria-checked="false"
-                >
-                  Document
-                </span>
-                <span
-                  class="dropdown-item o_menu_item"
-                  t-on-click="() => this.onChangeType('xlsx')"
-                  tabindex="0"
-                  aria-checked="false"
-                >
-                  Spreadsheet
-                </span>
-                <span
-                  class="dropdown-item o_menu_item"
-                  t-on-click="() => this.onChangeType('pptx')"
-                  tabindex="0"
-                  aria-checked="false"
-                >
-                  Presentation
-                </span>
               </Dropdown>
             </div>
           </t>
           <div t-att-class="props.showType ? 'col-md-2' : 'col-md-3'">
-            <Dropdown class="'w-100'" togglerClass="'btn btn-light'">
-              <t t-set-slot="toggler">
+            <Dropdown>
+              <button class="btn btn-light">
                 <i class="me-1 fa fa-language" />
                 <span class="o_dropdown_title" title="Language" t-esc="state.locale.name" />
-              </t>
-              <t t-foreach="state.locales" t-as="locale" t-key="locale.code">
-                <DropdownItem onSelected="() => this.onLocaleChange(locale)">
-                  <t t-esc="locale.name" />
-                </DropdownItem>
+              </button>
+              <t t-set-slot="content">
+                <t t-foreach="state.locales" t-as="locale" t-key="locale.code">
+                  <DropdownItem onSelected="() => this.onLocaleChange(locale)">
+                    <t t-esc="locale.name" />
+                  </DropdownItem>
+                </t>
               </t>
             </Dropdown>
           </div>

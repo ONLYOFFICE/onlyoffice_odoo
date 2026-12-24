@@ -7,6 +7,7 @@ import { Dialog } from "@web/core/dialog/dialog"
 import { useHotkey } from "@web/core/hotkeys/hotkey_hook"
 import { _t } from "@web/core/l10n/translation"
 import { download } from "@web/core/network/download"
+import { rpc } from "@web/core/network/rpc"
 import { Pager } from "@web/core/pager/pager"
 import { KeepLast } from "@web/core/utils/concurrency"
 import { useService } from "@web/core/utils/hooks"
@@ -19,7 +20,7 @@ const { Component, useState, useSubEnv, useChildSubEnv, onWillStart } = owl
 export class TemplateDialog extends Component {
   setup() {
     this.orm = useService("orm")
-    this.rpc = useService("rpc")
+    this.rpc = rpc
     this.viewService = useService("view")
     this.notificationService = useService("notification")
     this.dialog = useService("dialog")
@@ -43,7 +44,6 @@ export class TemplateDialog extends Component {
 
     this.model = new SearchModel(this.env, {
       orm: this.orm,
-      user: useService("user"),
       view: useService("view"),
     })
 

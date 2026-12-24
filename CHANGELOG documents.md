@@ -9,9 +9,16 @@
 
 ## Fixed
 
+- per-user ONLYOFFICE roles ignored when converting a document and when opening or saving it through a share link
+- creating a document in a folder without write access left the document behind
+- ODOO.\* formulas of a converted spreadsheet could stay as text in cells formatted as Text
+- the ONLYOFFICE link and internal roles of files and folders stayed after their parent folder changed their right in
+  Odoo
+- the Share panel said "No one on the internet can access" for the Commenter, Reviewer, Form Filling and Custom Filter
+  roles
 - converting a spreadsheet whose name has a double quote or a backslash to XLSX failed
 
-## 4.3.1
+## 5.3.1
 
 ## Added
 
@@ -21,8 +28,13 @@
 
 - opening a PDF from preview mode
 - create a document from Form Template
+- create and upload documents to system folders (my, company, etc.)
+- upload documents
+- move a document between directories
+- user permission check in the documents module
+- opening folders for external users
 
-## 4.2.1
+## 5.2.1
 
 ## Added
 
@@ -35,7 +47,7 @@
 
 - updated format icons
 
-## 4.1.1
+## 5.1.1
 
 ## Added
 
@@ -50,6 +62,12 @@
 - access to demo mode and same tab parameters for users without access to system parameters
 - pointer cursor for list of created documents
 - open documents with file extensions in capital letters
+
+## 5.0.1
+
+## Added
+
+- compatible with Odoo 18
 
 ## 4.0.1
 

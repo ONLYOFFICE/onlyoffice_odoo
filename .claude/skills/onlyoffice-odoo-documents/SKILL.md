@@ -33,7 +33,7 @@ Odoo lists/pivots into an existing XLSX; version history on every save; a restri
 
 | Route                                     | auth / type | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ----------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /onlyoffice/documents/file/create`  | user, json  | `folder_id`, `supported_format`, `title`, optional `url` (gallery form, downloaded only from the gallery files by `url_utils.download_form_file`; internal users only; formats docx / xlsx / pptx / pdf). Creates `documents.document` (`raw`, `mimetype`, `folder_id`) plus default access rows: `internal_users="none"`, `link_access="viewer"`, creator = `editor`. Returns a JSON **string** `{"error", "file_id", "document_id"}`.                               |
+| `POST /onlyoffice/documents/file/create`  | user, json  | `folder_id`, `supported_format`, `title`, optional `url` (gallery form, downloaded only from the gallery files by `url_utils.download_form_file`; internal users only; formats docx / xlsx / pptx / pdf). Creates `documents.document` (`raw`, `mimetype`, `folder_id`); no ONLYOFFICE role rows: the rights of Odoo decide until the owner sets a role. Returns a JSON **string** `{"error", "file_id", "document_id"}`.                                             |
 | `POST /onlyoffice/documents/file/convert` | user, json  | `document_id`, `target_format`, `save_to_documents`. Access via `_validate_document_for_convert` (read rule, lock, share role ≠ `none`, `folder_id.has_write_access` when saving). Target must be in the source format's `convert` list from the formats JSON. Calls `/converter` (`async: False`, `region` from the user lang) through `conversion_utils` + `onlyoffice_request`; saves a new document in the same folder or returns `{"data": base64, "filename"}`. |
 
 `OnlyofficeDocuments_Inherited_Connector(OnlyofficeConnector)`:
@@ -102,8 +102,9 @@ Module-level helpers: `_get_document_share_role(document)` (same resolution orde
   it matches in that list or pivot (`fieldMatching[filter_id]`: `chain`, `type`, `offset`), with its value when the
   spreadsheet opens (current value, else the default one: `this_year` / `this_month` / `this_quarter`, `current_user`).
   Date bounds are computed in the time zone of the browser (`onlyoffice_browser_tz`), a datetime field gets them in UTC.
-  A pivot cell grouped by a many2many picks the group of its value (`_matching_group`): a record is in the group of each
-  of its tags.
+  18+: a relation filter with `includeChildren` matches with `child_of`, as Odoo; `normalize_pivot_definition` keeps the
+  `fieldMatching` of a pivot. A pivot cell grouped by a many2many picks the group of its value (`_matching_group`): a
+  record is in the group of each of its tags.
 
 ### `models/`
 
@@ -124,8 +125,9 @@ Module-level helpers: `_get_document_share_role(document)` (same resolution orde
 ### `security/ir.model.access.csv`
 
 `onlyoffice.odoo.documents` — full CRUD for `base.group_user`. `onlyoffice.odoo.documents.access` and
-`onlyoffice.odoo.documents.access.user` — no access for users (their rows name documents a user may not read): the code
-reads and writes them with `sudo()` after the owner/admin checks of the model methods and controllers.
+`onlyoffice.odoo.documents.access.user` — read only, and only the rows of documents the user sees
+(`security/onlyoffice_documents_security.xml`: `document_id.user_permission != 'none'`, as Odoo's `documents.access`):
+the share panel reads them as the user; the code writes them with `sudo()` after its own checks.
 
 ### `views/onlyoffice_templates_share.xml`
 
@@ -172,7 +174,16 @@ Assets are listed explicitly in the manifest (desktop scripts first, then `model
   `viewer` (no access row). `none` raises `AccessError`. A role can only lower what standard Odoo write access allows,
   never raise it (`editor` requires `can_write`).
 - Share links use `link_access`, overridden by the per-user role for logged-in users (`prepare_share_editor`).
-- Documents created through ONLYOFFICE start with `internal_users="none"`, `link_access="viewer"`, creator `editor`.
+- 18+: the rows keep only the roles Odoo does not have (`ONLYOFFICE_ONLY_ROLES`); none / view / edit stay in Odoo, and
+  every read of a row and `advanced_share_save` (also reachable by RPC) go through `onlyoffice_role()`, which drops
+  them. A per-user role counts only while the user is a member in Odoo (`_is_invited`: a `documents.access` row with a
+  role, not expired). Rows of former members are dropped by `documents.access.unlink` (the autovacuum of expired
+  invitations) and after `action_update_access_rights` for the documents and everything in them (Odoo removes members of
+  a folder by SQL); a member given a role on a folder loses the ONLYOFFICE roles set before on what is in it (trash
+  included), as Odoo writes that role there. `migrations/0.0.0/post-migrate.py` clears the roles of Odoo older versions
+  wrote into the rows; Odoo runs it on every raise of the module version.
+- Documents created through ONLYOFFICE get no role rows (older versions wrote none / viewer / editor: see the migration
+  above).
 - Full route-auth table and checklist: `odoo-security`.
 
 ## Versioning
@@ -186,10 +197,16 @@ share-link callback in this module writes the document without this bookkeeping.
 
 - Check every fix against the Documents app source (Python and JS) of the Odoo version you are editing — do not assume
   an API from one version exists in another.
+- 18+: a shortcut (`shortcut_document_id`, no attachment of its own) opens and converts the document it points to, as
+  Odoo does; resolve it before the access checks (`document.sudo().shortcut_document_id.sudo(False) or document`).
+  Renaming a document in Odoo 18+ does not rename its attachment: the editor title and the names of converted copies
+  come from the document, the type of the file from the attachment, and a save writes the file only, never the name.
 - Spreadsheet changes: keep the formula grammar in sync in three places — the `ODOO_*` JS functions (base module), the
   `_HANDLERS` map in `spreadsheet_formulas.py`, and the `.docbuilder` scripts that write formulas into cells.
 - New docbuilder flows: store the payload with the cache helpers (`_store_docbuilder_data`), never in process memory —
   the callback may hit another worker.
-- This module has no automated tests and is excluded from CI (Enterprise is not available there); document manual
-  verification steps in the PR and mock `onlyoffice_request` if you add tests (`odoo-testing`).
+- Tests: `tests/` (unit + `HttpCase`, Document Server mocked) and `e2e/tests/documents.spec.ts` (live DS); CI runs them
+  on Gitea only (`odoo-testing`).
+- `onlyoffice.odoo.documents.access.user.user_id` is a `res.partner`: compare it with `user.partner_id`, never
+  `user.id`.
 - Changelog: `CHANGELOG documents.md`.

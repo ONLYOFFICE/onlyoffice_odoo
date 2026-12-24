@@ -2,11 +2,11 @@
 // Copyright (C) 2026 Ascensio System SIA
 
 import { FormGallery } from "@onlyoffice_odoo/views/form_gallery/form_gallery"
-import { ShareDialog } from "@onlyoffice_odoo_documents/documents_view/share/advanced_share"
 import { CreateDialog } from "@onlyoffice_odoo_documents/onlyoffice_create_template/onlyoffice_create_template_dialog"
 import { Dialog } from "@web/core/dialog/dialog"
 import { useHotkey } from "@web/core/hotkeys/hotkey_hook"
 import { _t } from "@web/core/l10n/translation"
+import { rpc } from "@web/core/network/rpc"
 import { useService } from "@web/core/utils/hooks"
 
 const { Component, useState } = owl
@@ -14,7 +14,7 @@ const { Component, useState } = owl
 export class CreateModeDialog extends Component {
   setup() {
     this.orm = useService("orm")
-    this.rpc = useService("rpc")
+    this.rpc = rpc
     this.data = this.env.dialogData
     useHotkey("escape", () => this.data.close())
 

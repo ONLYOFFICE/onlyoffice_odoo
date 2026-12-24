@@ -18,10 +18,8 @@
     <field name="model">documents.document</field>
     <field name="inherit_id" ref="documents.documents_view_list" />
     <field name="arch" type="xml">
-      <field name="checksum" position="after">
+      <field name="mimetype" position="after">
         <field name="onlyoffice_can_freeze" column_invisible="True" />
-        <!-- "Convert with ONLYOFFICE" takes the format of a file without extension from it. -->
-        <field name="mimetype" column_invisible="True" />
       </field>
     </field>
   </record>

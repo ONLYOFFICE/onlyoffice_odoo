@@ -175,10 +175,10 @@
   </record>
 
   <record id="view_onlyoffice_list" model="ir.ui.view">
-    <field name="name">onlyoffice.odoo.templates.tree</field>
+    <field name="name">onlyoffice.odoo.templates.list</field>
     <field name="model">onlyoffice.odoo.templates</field>
     <field name="arch" type="xml">
-      <tree create="true">
+      <list create="true">
         <field name="name" />
         <field name="template_model_id" />
         <field name="template_model_related_name" column_invisible="1" />
@@ -188,7 +188,7 @@
         <field name="create_uid" />
         <field name="create_date" />
         <button name="open_template_editor" type="object" string="Edit Template" icon="fa-edit" class="btn-primary" />
-      </tree>
+      </list>
     </field>
   </record>
 

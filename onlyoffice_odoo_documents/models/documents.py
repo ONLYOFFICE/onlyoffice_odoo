@@ -7,11 +7,13 @@ import zipfile
 from io import BytesIO
 from xml.etree import ElementTree as ET
 
-from odoo import _, api, fields, models
+from odoo import Command, _, api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.osv import expression
 from odoo.tools import DEFAULT_SERVER_DATE_FORMAT
 
 from ..controllers.spreadsheet_docbuilder import XLSX_MIMETYPE
+from .onlyoffice_odoo_documents import onlyoffice_role
 
 _logger = logging.getLogger(__name__)
 
@@ -103,6 +105,14 @@ class Document(models.Model):
         help="True once we looked for embedded ODOO metadata in this file's hidden sheet",
     )
 
+    _sql_constraints = [
+        (
+            "onlyoffice_frozen_not_editable",
+            "CHECK(onlyoffice_frozen IS NOT TRUE OR (access_via_link != 'edit' AND access_internal != 'edit'))",
+            "A frozen spreadsheet can not be editable",
+        )
+    ]
+
     onlyoffice_frozen = fields.Boolean(
         string="Frozen by ONLYOFFICE",
         readonly=True,
@@ -146,16 +156,15 @@ class Document(models.Model):
     def action_onlyoffice_freeze_and_copy(self, time_zone=None):
         """Freeze an XLSX with Odoo formulas into a read-only copy, as "Freeze and share" of Odoo Spreadsheet.
 
-        The formulas of the copy become their values, computed now with the rights of the user; ``time_zone`` is
-        that of the browser, for the dates and times of lists, as Odoo freezes in the browser. The copy goes into
-        the child workspace "Frozen spreadsheets" of the workspace of the source, readable by whoever reads that one,
-        writable by nobody (Documents managers aside). Returns the copy and its workspace, to share it.
+        As action_freeze_and_copy of Odoo: the formulas of the copy become their values, computed now with the rights
+        of the user; ``time_zone`` is that of the browser, for the dates and times of lists, as Odoo freezes in the
+        browser. The copy goes into the "Frozen spreadsheets" folder of the folder of the source, with the access of
+        the source made view-only. Returns the copy, to open its share panel.
         """
         self.ensure_one()
-        self.env["documents.document"].check_access_rights("create")
-        self.check_access_rights("read")
-        self.check_access_rule("read")
-        if not self.folder_id.has_write_access:
+        self.env["documents.document"].check_access("create")
+        self.check_access("read")
+        if not self.env.su and self.folder_id and self.folder_id.user_permission != "edit":
             raise AccessError(
                 _("You are not allowed to freeze spreadsheets in %(folder)s", folder=self.folder_id.display_name)
             )
@@ -171,52 +180,107 @@ class Document(models.Model):
         from ..controllers.controllers import _docbuilder  # noqa: PLC0415 - the controllers import this module
 
         content = _docbuilder.freeze_spreadsheet(self, time_zone)
-        folder = self._get_onlyoffice_frozen_folder()
-        name = _(
-            "Frozen at %(date)s: %(name)s",
-            date=fields.Date.today().strftime(DEFAULT_SERVER_DATE_FORMAT),
-            name=self.name,
-        )
-        frozen = (
+        # The same folder as for the spreadsheets of Odoo, created the same way.
+        folder_sudo = (
             self.env["documents.document"]
             .sudo()
-            .create(
-                {
-                    "name": name,
-                    "folder_id": folder.id,
-                    "owner_id": self.env.user.id,
-                    "partner_id": self.partner_id.id,
-                    "raw": content,
-                    "mimetype": XLSX_MIMETYPE,
-                    "onlyoffice_frozen": True,
-                    "onlyoffice_spreadsheet_metadata_checked": True,
-                }
+            .search(
+                [("folder_id", "=", self.folder_id.id), ("type", "=", "folder"), ("handler", "=", "frozen_folder")],
+                limit=1,
             )
         )
-        return {"id": frozen.id, "folder_id": folder.id}
-
-    def _get_onlyoffice_frozen_folder(self):
-        """The child workspace "Frozen spreadsheets" of the workspace of the document, created once.
-
-        Readable by the groups that read or write the source workspace (everybody when it has none), writable by
-        nobody but Documents managers: Documents 17 gives rights by workspace only.
-        """
-        source = self.folder_id
-        Folder = self.env["documents.folder"].sudo()
-        folder = Folder.search([("parent_folder_id", "=", source.id), ("onlyoffice_frozen_folder", "=", True)], limit=1)
-        if folder:
-            return folder
-        readers = source.group_ids | source.read_group_ids or self.env.ref("base.group_user")
-        return Folder.create(
+        if not folder_sudo:
+            folder_sudo = (
+                self.env["documents.document"]
+                .sudo()
+                .create(
+                    {
+                        "name": _("Frozen spreadsheets"),
+                        "type": "folder",
+                        "handler": "frozen_folder",
+                        "folder_id": self.folder_id.id,
+                        "access_via_link": "none",
+                        "access_internal": "none",
+                        "access_ids": False,
+                        "owner_id": self.env.ref("base.user_root").id,
+                    }
+                )
+            )
+        frozen = self.sudo().copy(
             {
-                "name": _("Frozen spreadsheets"),
-                "parent_folder_id": source.id,
-                "company_id": source.company_id.id,
-                "read_group_ids": [(6, 0, readers.ids)],
-                "group_ids": [(5, 0, 0)],
-                "onlyoffice_frozen_folder": True,
+                "name": _(
+                    "Frozen at %(date)s: %(name)s",
+                    date=fields.Date.today().strftime(DEFAULT_SERVER_DATE_FORMAT),
+                    name=self.name,
+                ),
+                "access_internal": "none" if self.access_internal == "none" else "view",
+                "access_via_link": "view",
+                "folder_id": folder_sudo.id,
+                "is_access_via_link_hidden": True,
+                "access_ids": [
+                    Command.create(
+                        {"partner_id": access.partner_id.id, "role": "view" if access.role == "edit" else access.role}
+                    )
+                    for access in self.access_ids
+                    if access.role
+                ],
+                "lock_uid": False,
+                "onlyoffice_frozen": True,
+                "onlyoffice_spreadsheet_source_id": False,
+                "onlyoffice_spreadsheet_metadata": False,
+                "onlyoffice_spreadsheet_metadata_checked": True,
             }
         )
+        frozen.attachment_id.sudo().write({"raw": content, "mimetype": XLSX_MIMETYPE})
+        return {"id": frozen.id, "shortcut_document_id": frozen.shortcut_document_id.id}
+
+    def _get_access_update_domain(self):
+        """As for the frozen spreadsheets of Odoo: a frozen copy keeps its access when that of its folder changes."""
+        return expression.AND(
+            [
+                super()._get_access_update_domain(),
+                expression.OR([[("id", "in", self.ids)], [("onlyoffice_frozen", "=", False)]]),
+            ]
+        )
+
+    def _action_update_access(self, access_internal, access_via_link, is_access_via_link_hidden):
+        """Drop the ONLYOFFICE link and internal roles of a folder's children whose right in Odoo the folder changes.
+
+        A custom role stands on a right of Odoo: custom filter on edit, the others on view. Odoo gives the new access of
+        a folder to its children, without the ORM, and skips the ones that already have it or that the user may not
+        edit. A child whose right changed loses its custom role, which no longer fits that right; a child Odoo left
+        keeps it. Odoo 18 does not say which children it changed: their rights are compared before and after.
+        """
+        onlyoffice_fields = {
+            field: onlyoffice_field
+            for field, onlyoffice_field, value in (
+                ("access_internal", "internal_users", access_internal),
+                ("access_via_link", "link_access", access_via_link),
+            )
+            if value is not None
+        }
+        accesses = self.env["onlyoffice.odoo.documents.access"].sudo()
+        if onlyoffice_fields:
+            # The roles of the shared documents themselves are set with the new access (action_update_access_rights).
+            inside = self.sudo().with_context(active_test=False).search([("id", "child_of", self.ids)]) - self
+            accesses = accesses.search([("document_id", "in", inside.ids)]).filtered(
+                lambda access: any(onlyoffice_role(access[field]) for field in onlyoffice_fields.values())
+            )
+        rights_before = {
+            access.id: {field: access.document_id[field] for field in onlyoffice_fields} for access in accesses
+        }
+
+        result = super()._action_update_access(access_internal, access_via_link, is_access_via_link_hidden)
+
+        for field, onlyoffice_field in onlyoffice_fields.items():
+            accesses.filtered(
+                lambda access, field=field, onlyoffice_field=onlyoffice_field: (
+                    onlyoffice_role(access[onlyoffice_field])
+                    and access.document_id[field] != rights_before[access.id][field]
+                )
+            ).write({onlyoffice_field: False})
+
+        return result
 
     def _ensure_onlyoffice_spreadsheet_metadata(self):
         """Recover metadata from the hidden `_OdooMetadata` sheet, once per document.
@@ -274,6 +338,7 @@ class Document(models.Model):
             {
                 "id": rec.id,
                 "name": rec.name,
+                "display_name": rec.display_name,
                 "thumbnail": rec.thumbnail or False,
             }
             for rec in records
@@ -294,12 +359,167 @@ class Document(models.Model):
                 record.thumbnail_status = False
         return res
 
+    @api.readonly
+    def permission_panel_data(self):
+        result = super().permission_panel_data()
 
-class Folder(models.Model):
-    _inherit = "documents.folder"
+        if self.onlyoffice_frozen:
+            # The share panel of a frozen spreadsheet of Odoo: no role but view, the edit options say why.
+            result["record"]["handler"] = "frozen_spreadsheet"
+        elif result["record"]["type"] == "binary":
+            roles = list(self._get_available_roles(self.name).items())
 
-    onlyoffice_frozen_folder = fields.Boolean(
-        readonly=True,
-        copy=False,
-        help="The workspace of the spreadsheets frozen by ONLYOFFICE 'Freeze and share' in its parent workspace",
-    )
+            for key in ["access_via_link", "access_internal", "doc_access_roles"]:
+                if key in result["selections"]:
+                    result["selections"][key] = roles + result["selections"][key]
+
+        document_id = result["record"]["id"]
+
+        # An ONLYOFFICE role is shown instead of the value of Odoo; without one, the panel shows that of Odoo.
+        access = self.env["onlyoffice.odoo.documents.access"].search([("document_id", "=", document_id)], limit=1)
+        if onlyoffice_role(access.internal_users):
+            result["record"]["access_internal"] = access.internal_users
+        if onlyoffice_role(access.link_access):
+            result["record"]["access_via_link"] = access.link_access
+
+        access_user = self.env["onlyoffice.odoo.documents.access.user"].search([("document_id", "=", document_id)])
+        if access_user:
+            user_roles = {access.user_id.id: access.role for access in access_user if onlyoffice_role(access.role)}
+            for access_id in result["record"].get("access_ids", []):
+                partner_id = access_id["partner_id"]["id"]
+                if partner_id in user_roles:
+                    access_id["role"] = user_roles[partner_id]
+
+        return result
+
+    def _get_available_roles(self, filename):
+        ext = filename.split(".")[-1].lower() if "." in filename else ""
+
+        roles = {
+            "commenter": _("Commenter"),
+            "reviewer": _("Reviewer"),
+            "form_filling": _("Form Filling"),
+            "custom_filter": _("Custom Filter"),
+        }
+
+        if ext == "docx":
+            roles.pop("form_filling", None)
+            roles.pop("custom_filter", None)
+        elif ext == "xlsx":
+            roles.pop("reviewer", None)
+            roles.pop("form_filling", None)
+        elif ext == "pptx":
+            roles.pop("reviewer", None)
+            roles.pop("form_filling", None)
+            roles.pop("custom_filter", None)
+        elif ext == "pdf":
+            roles.pop("commenter", None)
+            roles.pop("reviewer", None)
+            roles.pop("custom_filter", None)
+        else:
+            roles = {
+                "view": _("Viewer"),
+                "edit": _("Editor"),
+            }
+
+        return roles
+
+    def action_update_access_rights(  # noqa: C901
+        self,
+        access_internal=None,
+        access_via_link=None,
+        is_access_via_link_hidden=None,
+        partners=None,
+        notify=False,
+        message="",
+    ):
+        def convert_custom_role(role):
+            if role in ["commenter", "reviewer", "form_filling"]:
+                return "view"
+            elif role == "custom_filter":
+                return "edit"
+            return role
+
+        # A frozen copy is only viewed: no role that edits it, in Odoo (edit) or in ONLYOFFICE.
+        if any(self.mapped("onlyoffice_frozen")):
+            roles = [access_internal, access_via_link]
+            roles += [data[0] if isinstance(data, list | tuple) else data for data in (partners or {}).values()]
+            if any(role and role not in ("none", "view") for role in roles):
+                raise UserError(_("The frozen spreadsheets are readonly."))
+
+        if partners:
+            partners_with_standard_roles = {}
+            for partner_id, role_data in partners.items():
+                if isinstance(role_data, list | tuple):
+                    role = role_data[0]
+                    expiration_date = role_data[1]
+                    partners_with_standard_roles[partner_id] = [convert_custom_role(role), expiration_date]
+                else:
+                    partners_with_standard_roles[partner_id] = convert_custom_role(role_data)
+        else:
+            partners_with_standard_roles = partners
+
+        result = super().action_update_access_rights(
+            convert_custom_role(access_internal),
+            convert_custom_role(access_via_link),
+            is_access_via_link_hidden,
+            partners_with_standard_roles,
+            notify,
+            message,
+        )
+
+        for document in self:
+            if document.type != "binary":
+                continue
+
+            user_accesses = []
+            users_to_remove = []
+
+            if partners:
+                for partner_key, role_data in partners.items():
+                    if isinstance(partner_key, int):
+                        partner = self.env["res.partner"].browse(partner_key)
+                    elif isinstance(partner_key, str):
+                        partner = self.env["res.partner"].browse(int(partner_key))
+                    else:
+                        partner = partner_key
+
+                    if partner.exists():
+                        role = role_data[0] if isinstance(role_data, list | tuple) else role_data
+
+                        if not onlyoffice_role(role):
+                            users_to_remove.append(partner.id)
+                        else:
+                            user_accesses.append(
+                                {
+                                    "user_id": partner.id,
+                                    "role": role,
+                                }
+                            )
+
+            access = self.env["onlyoffice.odoo.documents.access"].search([("document_id", "=", document.id)], limit=1)
+            internal_users = access_internal if access_internal else access.internal_users
+            link_access = access_via_link if access_via_link else access.link_access
+
+            vals = {
+                "document_id": document.id,
+                "internal_users": internal_users,
+                "link_access": link_access,
+                "user_accesses": user_accesses,
+                "users_to_remove": users_to_remove,
+            }
+
+            self.env["onlyoffice.odoo.documents"].advanced_share_save(vals)
+
+        if partners:
+            # Odoo gives the members their new role, or removes them, in everything in the folders too (in the trash
+            # as well), without the ORM: an ONLYOFFICE role set before on a file in there would stay, above or below
+            # that role.
+            inside = self.sudo().with_context(active_test=False).search([("id", "child_of", self.ids)]) - self
+            partner_ids = [int(key) if isinstance(key, int | str) else key.id for key in partners]
+            self.env["onlyoffice.odoo.documents.access.user"].sudo().search(
+                [("document_id", "in", inside.ids), ("user_id", "in", partner_ids)]
+            ).unlink()
+            self.env["onlyoffice.odoo.documents"]._forget_former_members(self | inside)
+
+        return result

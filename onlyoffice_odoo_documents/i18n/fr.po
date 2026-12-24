@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 17.0+e-20250918\n"
+"Project-Id-Version: Odoo Server 18.0+e-20250520\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-11-12 12:49+0000\n"
-"PO-Revision-Date: 2025-11-12 12:49+0000\n"
+"POT-Creation-Date: 2025-11-12 16:20+0000\n"
+"PO-Revision-Date: 2025-11-12 16:20+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -21,20 +21,6 @@ msgid "Access Level"
 msgstr "Niveau d'accès"
 
 #. module: onlyoffice_odoo_documents
-#. odoo-javascript
-#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/advanced_share.xml:0
-#, python-format
-msgid "Add people"
-msgstr "Ajouter des personnes"
-
-#. module: onlyoffice_odoo_documents
-#. odoo-javascript
-#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/onlyoffice_odoo_documents_controller_mixin.xml:0
-#, python-format
-msgid "Advanced Share"
-msgstr "Partage avancé"
-
-#. module: onlyoffice_odoo_documents
 #: model:ir.model,name:onlyoffice_odoo_documents.model_ir_attachment
 msgid "Attachment"
 msgstr "Pièce jointe"
@@ -42,85 +28,91 @@ msgstr "Pièce jointe"
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/create_mode_dialog/create_mode_dialog.xml:0
-#, python-format
 msgid "Blank"
 msgstr "Vierge"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
+#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/documents_access_settings.js:0
+msgid "Can edit. Filters they apply are not shown to others."
+msgstr "Peuvent modifier. Les filtres qu'ils appliquent ne sont pas visibles par les autres."
+
+#. module: onlyoffice_odoo_documents
+#. odoo-javascript
+#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/documents_access_settings.js:0
+msgid "Can only fill in form fields."
+msgstr "Peuvent seulement remplir les champs du formulaire."
+
+#. module: onlyoffice_odoo_documents
+#. odoo-javascript
+#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/documents_access_settings.js:0
+msgid "Can view and add comments."
+msgstr "Peuvent consulter et ajouter des commentaires."
+
+#. module: onlyoffice_odoo_documents
+#. odoo-javascript
+#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/documents_access_settings.js:0
+msgid "Can view and suggest changes in review mode."
+msgstr "Peuvent consulter et suggérer des modifications en mode révision."
+
+#. module: onlyoffice_odoo_documents
+#. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/convert_dialog/convert_dialog.xml:0
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/create_mode_dialog/create_mode_dialog.xml:0
-#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/advanced_share.xml:0
 #: code:addons/onlyoffice_odoo_documents/static/src/onlyoffice_create_template/create_dialog.xml:0
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/folder_selection_dialog.xml:0
-#, python-format
 msgid "Cancel"
 msgstr "Annuler"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
+#: code:addons/onlyoffice_odoo_documents/models/documents.py:0
 #: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__internal_users__commenter
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__link_access__commenter
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access_user__role__commenter
-#, python-format
 msgid "Commenter"
 msgstr "Commentateur"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/spreadsheet_docbuilder.py:0
-#, python-format
 msgid "Conversion error"
 msgstr "Erreur de conversion"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/models/documents_inspector_onlyoffice.js:0
-#: code:addons/onlyoffice_odoo_documents/static/src/models/documents_inspector_onlyoffice.js:0
-#, python-format
 msgid "Conversion failed: "
 msgstr "Échec de la conversion : "
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/controllers.py:0
-#, python-format
 msgid "Conversion service did not return a file"
 msgstr "Le service de conversion n'a renvoyé aucun fichier"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/spreadsheet_docbuilder.py:0
-#, python-format
 msgid "Conversion timeout"
 msgstr "Délai de conversion dépassé"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/convert_dialog/convert_dialog.xml:0
-#, python-format
 msgid "Convert"
 msgstr "Convertir"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/convert_dialog/convert_dialog.xml:0
-#, python-format
 msgid "Convert to"
 msgstr "Convertir en"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/components/documents_inspector_onlyoffice/documents_inspector_onlyoffice.xml:0
-#, python-format
-msgid "Convert to ONLYOFFICE XLSX"
-msgstr "Convertir en ONLYOFFICE XLSX"
-
-#. module: onlyoffice_odoo_documents
-#. odoo-javascript
-#: code:addons/onlyoffice_odoo_documents/static/src/components/documents_inspector_onlyoffice/documents_inspector_onlyoffice.xml:0
-#, python-format
 msgid "Convert to ONLYOFFICE XLSX (with formulas)"
 msgstr "Convertir en ONLYOFFICE XLSX (avec formules)"
 
@@ -128,28 +120,24 @@ msgstr "Convertir en ONLYOFFICE XLSX (avec formules)"
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/convert_dialog/convert_dialog.js:0
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/onlyoffice_odoo_documents_controller_mixin.xml:0
-#, python-format
 msgid "Convert with ONLYOFFICE"
 msgstr "Convertir avec ONLYOFFICE"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/models/documents_inspector_onlyoffice.js:0
-#, python-format
 msgid "Converting spreadsheet to XLSX via ONLYOFFICE..."
 msgstr "Conversion de la feuille de calcul en XLSX via ONLYOFFICE..."
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/models/documents_inspector_onlyoffice.js:0
-#, python-format
 msgid "Converting spreadsheet to XLSX..."
 msgstr "Conversion de la feuille de calcul en XLSX..."
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/convert_dialog/convert_dialog.xml:0
-#, python-format
 msgid "Converting..."
 msgstr "Conversion en cours..."
 
@@ -158,7 +146,6 @@ msgstr "Conversion en cours..."
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/create_mode_dialog/create_mode_dialog.xml:0
 #: code:addons/onlyoffice_odoo_documents/static/src/onlyoffice_create_template/create_dialog.xml:0
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/folder_selection_dialog.xml:0
-#, python-format
 msgid "Create"
 msgstr "Créer"
 
@@ -167,14 +154,12 @@ msgstr "Créer"
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/create_mode_dialog/create_mode_dialog.js:0
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/onlyoffice_odoo_documents_controller_mixin.xml:0
 #: code:addons/onlyoffice_odoo_documents/static/src/onlyoffice_create_template/onlyoffice_create_template_dialog.js:0
-#, python-format
 msgid "Create with ONLYOFFICE"
 msgstr "Créer avec ONLYOFFICE"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/onlyoffice_create_template/create_dialog.xml:0
-#, python-format
 msgid "Create&Set Permissions"
 msgstr "Créer et définir les permissions"
 
@@ -194,11 +179,11 @@ msgstr "Créé le"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
+#: code:addons/onlyoffice_odoo_documents/models/documents.py:0
 #: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__internal_users__custom_filter
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__link_access__custom_filter
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access_user__role__custom_filter
-#, python-format
 msgid "Custom Filter"
 msgstr "Filtre personnalisé"
 
@@ -212,7 +197,6 @@ msgstr "Afficher le nom"
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/spreadsheet_docbuilder.py:0
-#, python-format
 msgid "DocBuilder conversion failed: %s"
 msgstr "Échec de la conversion DocBuilder : %s"
 
@@ -222,177 +206,148 @@ msgstr "Échec de la conversion DocBuilder : %s"
 #: model:ir.model,name:onlyoffice_odoo_documents.model_documents_document
 #: model:ir.model.fields,field_description:onlyoffice_odoo_documents.field_onlyoffice_odoo_documents_access__document_id
 #: model:ir.model.fields,field_description:onlyoffice_odoo_documents.field_onlyoffice_odoo_documents_access_user__document_id
-#, python-format
 msgid "Document"
 msgstr "Document"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/controllers.py:0
-#, python-format
 msgid "Document conversion failed"
 msgstr "Échec de la conversion du document"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/convert_dialog/convert_dialog.js:0
-#, python-format
 msgid "Document converted and saved to Documents"
 msgstr "Document converti et enregistré dans Documents"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/convert_dialog/convert_dialog.js:0
-#, python-format
 msgid "Document converted successfully"
 msgstr "Document converti avec succès"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/controllers.py:0
-#, python-format
+msgid "Document edited by %(user)s"
+msgstr "Document modifié par %(user)s"
+
+#. module: onlyoffice_odoo_documents
+#. odoo-python
+#: code:addons/onlyoffice_odoo_documents/controllers/controllers.py:0
 msgid "Document has no attachment"
 msgstr "Le document n'a pas de pièce jointe"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/spreadsheet_docbuilder.py:0
-#, python-format
 msgid "Document is not a spreadsheet"
 msgstr "Le document n'est pas une feuille de calcul"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/controllers.py:0
-#, python-format
 msgid "Document not found"
 msgstr "Document introuvable"
 
 #. module: onlyoffice_odoo_documents
-#. odoo-javascript
-#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/advanced_share.xml:0
-#, python-format
-msgid "Done"
-msgstr "Terminé"
-
-#. module: onlyoffice_odoo_documents
 #. odoo-python
+#: code:addons/onlyoffice_odoo_documents/models/documents.py:0
 #: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
-#: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
-#: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__internal_users__editor
-#: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__link_access__editor
-#: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access_user__role__editor
-#, python-format
+#: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__internal_users__edit
+#: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__link_access__edit
+#: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access_user__role__edit
 msgid "Editor"
 msgstr "Éditeur"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/spreadsheet_docbuilder.py:0
-#, python-format
 msgid "Error accessing database"
 msgstr "Erreur d'accès à la base de données"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/spreadsheet_docbuilder.py:0
-#, python-format
 msgid "Error code: %s"
 msgstr "Code d'erreur : %s"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/convert_dialog/convert_dialog.js:0
-#, python-format
 msgid "Error converting document"
 msgstr "Erreur lors de la conversion du document"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/spreadsheet_docbuilder.py:0
-#, python-format
 msgid "Error downloading file"
 msgstr "Erreur lors du téléchargement du fichier"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/controllers.py:0
-#, python-format
 msgid "Failed to convert document"
 msgstr "Échec de la conversion du document"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/models/documents_inspector_onlyoffice.js:0
-#, python-format
 msgid "Failed to convert spreadsheet: "
 msgstr "Échec de la conversion de la feuille de calcul : "
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/controllers.py:0
-#, python-format
 msgid "Failed to create document"
 msgstr "Échec de la création du document"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/spreadsheet_docbuilder.py:0
-#, python-format
 msgid "Failed to download converted file"
 msgstr "Échec du téléchargement du fichier converti"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/onlyoffice_insert.js:0
-#, python-format
 msgid "Failed to insert data into the ONLYOFFICE spreadsheet"
 msgstr "Échec de l'insertion des données dans la feuille de calcul ONLYOFFICE"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/onlyoffice_insert.js:0
-#, python-format
 msgid "Failed to insert list: "
 msgstr "Échec de l'insertion de la liste : "
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/onlyoffice_insert.js:0
-#, python-format
 msgid "Failed to insert pivot: "
 msgstr "Échec de l'insertion du tableau croisé dynamique : "
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/folder_selection_dialog.xml:0
-#, python-format
 msgid "File name"
 msgstr "Nom du fichier"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
+#: code:addons/onlyoffice_odoo_documents/models/documents.py:0
 #: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__internal_users__form_filling
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__link_access__form_filling
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access_user__role__form_filling
-#, python-format
 msgid "Form Filling"
 msgstr "Remplissage de formulaires"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/create_mode_dialog/create_mode_dialog.xml:0
-#, python-format
 msgid "From Template"
 msgstr "À partir d'un modèle"
-
-#. module: onlyoffice_odoo_documents
-#. odoo-javascript
-#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/advanced_share.xml:0
-#, python-format
-msgid "General access"
-msgstr "Accès général"
 
 #. module: onlyoffice_odoo_documents
 #: model:ir.model.fields,field_description:onlyoffice_odoo_documents.field_onlyoffice_odoo_documents__id
@@ -402,22 +357,6 @@ msgid "ID"
 msgstr "ID"
 
 #. module: onlyoffice_odoo_documents
-#. odoo-python
-#: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
-#, python-format
-msgid ""
-"Incorrect file type for advanced sharing. Please select a different "
-"document."
-msgstr "Type de fichier incorrect pour le partage avancé. Veuillez sélectionner un autre document."
-
-#. module: onlyoffice_odoo_documents
-#. odoo-javascript
-#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/advanced_share.xml:0
-#, python-format
-msgid "Internal Users"
-msgstr "Utilisateurs internes"
-
-#. module: onlyoffice_odoo_documents
 #: model:ir.model.fields,field_description:onlyoffice_odoo_documents.field_onlyoffice_odoo_documents_access__internal_users
 msgid "Internal Users Access"
 msgstr "Accès des utilisateurs internes"
@@ -425,7 +364,6 @@ msgstr "Accès des utilisateurs internes"
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/spreadsheet_docbuilder.py:0
-#, python-format
 msgid "Invalid token"
 msgstr "Jeton non valide"
 
@@ -451,52 +389,43 @@ msgid "Last Updated on"
 msgstr "Dernière mise à jour le"
 
 #. module: onlyoffice_odoo_documents
-#. odoo-javascript
-#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/advanced_share.xml:0
 #: model:ir.model.fields,field_description:onlyoffice_odoo_documents.field_onlyoffice_odoo_documents_access__link_access
-#, python-format
 msgid "Link Access"
 msgstr "Accès par lien"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/onlyoffice_insert.js:0
-#, python-format
 msgid "List"
 msgstr "Liste"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/onlyoffice_selector_panel.js:0
-#, python-format
 msgid "List inserted in ONLYOFFICE spreadsheet"
 msgstr "Liste insérée dans la feuille de calcul ONLYOFFICE"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/onlyoffice_insert.js:0
-#, python-format
 msgid "List inserted into ONLYOFFICE spreadsheet"
 msgstr "Liste insérée dans la feuille de calcul ONLYOFFICE"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/spreadsheet_docbuilder.py:0
-#, python-format
 msgid "Native spreadsheet export is required for conversion"
 msgstr "Un export au format natif de la feuille de calcul est requis pour la conversion"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/onlyoffice_create_template/onlyoffice_create_template_dialog.js:0
-#, python-format
 msgid "New Document"
 msgstr "Nouveau document"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/folder_selection_dialog.js:0
-#, python-format
 msgid "New ONLYOFFICE spreadsheet"
 msgstr "Nouvelle feuille de calcul ONLYOFFICE"
 
@@ -504,47 +433,39 @@ msgstr "Nouvelle feuille de calcul ONLYOFFICE"
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/create_mode_dialog/create_mode_dialog.js:0
 #: code:addons/onlyoffice_odoo_documents/static/src/onlyoffice_create_template/onlyoffice_create_template_dialog.js:0
-#, python-format
 msgid "New document created in Documents"
 msgstr "Nouveau document créé dans Documents"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/spreadsheet_docbuilder.py:0
-#, python-format
 msgid "No XLSX file in output"
 msgstr "Aucun fichier XLSX dans le résultat"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/folder_selection_dialog.xml:0
-#, python-format
 msgid "No available workspaces found."
 msgstr "Aucun espace de travail disponible trouvé."
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
-#: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
-#, python-format
 msgid "No document selected for sharing."
 msgstr "Aucun document sélectionné pour le partage."
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
-#: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__internal_users__none
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__link_access__none
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access_user__role__none
-#, python-format
 msgid "None"
 msgstr "Aucun"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/models/documents_inspector_onlyoffice.js:0
-#, python-format
 msgid "ONLYOFFICE Docs server"
 msgstr "Serveur ONLYOFFICE Docs"
 
@@ -566,8 +487,6 @@ msgstr "ONLYOFFICE Documents Access Users"
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
-#: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
-#, python-format
 msgid "Only the owner or administrator can share documents."
 msgstr "Seul le propriétaire ou l'administrateur peut partager des documents."
 
@@ -578,66 +497,45 @@ msgstr "Métadonnées de la feuille de calcul Onlyoffice vérifiées"
 
 #. module: onlyoffice_odoo_documents
 #: model:ir.model.fields,field_description:onlyoffice_odoo_documents.field_ir_attachment__oo_attachment_version
+#: model:ir.model.fields,field_description:onlyoffice_odoo_documents.field_product_document__oo_attachment_version
 msgid "Oo Attachment Version"
 msgstr "Version de la pièce jointe Oo"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/components/documents_inspector_onlyoffice/documents_inspector_onlyoffice.xml:0
-#: code:addons/onlyoffice_odoo_documents/static/src/components/documents_inspector_onlyoffice/documents_inspector_onlyoffice.xml:0
-#: model_terms:ir.ui.view,arch_db:onlyoffice_odoo_documents.share_files_page
-#: model_terms:ir.ui.view,arch_db:onlyoffice_odoo_documents.share_workspace_page
-#, python-format
+#: model_terms:ir.ui.view,arch_db:onlyoffice_odoo_documents.public_folder_page
+#: model_terms:ir.ui.view,arch_db:onlyoffice_odoo_documents.share_file
 msgid "Open in ONLYOFFICE"
 msgstr "Ouvrir dans ONLYOFFICE"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/onlyoffice_create_template/create_dialog.xml:0
-#, python-format
 msgid "PDF form"
 msgstr "Formulaire PDF"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
-#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/advanced_share.xml:0
-#, python-format
-msgid "People with access"
-msgstr "Personnes ayant accès"
-
-#. module: onlyoffice_odoo_documents
-#. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/onlyoffice_insert.js:0
-#, python-format
 msgid "Pivot"
 msgstr "Tableau croisé dynamique"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/onlyoffice_insert.js:0
-#, python-format
 msgid "Pivot inserted into ONLYOFFICE spreadsheet"
 msgstr "Tableau croisé dynamique inséré dans la feuille de calcul ONLYOFFICE"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/onlyoffice_odoo_documents_controller_mixin.js:0
-#, python-format
 msgid "Please select exactly one document to convert"
 msgstr "Veuillez sélectionner exactement un document à convertir"
 
 #. module: onlyoffice_odoo_documents
-#. odoo-python
-#: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
-#: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
-#, python-format
-msgid "Please select only one document for advanced sharing."
-msgstr "Veuillez sélectionner un seul document pour le partage avancé."
-
-#. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/onlyoffice_create_template/create_dialog.xml:0
-#, python-format
 msgid "Presentation"
 msgstr "Présentation"
 
@@ -647,54 +545,24 @@ msgid "Reference to the original Odoo spreadsheet if this is an XLSX copy"
 msgstr "Référence à la feuille de calcul Odoo d'origine s'il s'agit d'une copie XLSX"
 
 #. module: onlyoffice_odoo_documents
-#. odoo-javascript
-#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/advanced_share.xml:0
-#, python-format
-msgid "Remove access"
-msgstr "Supprimer l'accès"
-
-#. module: onlyoffice_odoo_documents
-#. odoo-javascript
-#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/advanced_share.xml:0
-#, python-format
-msgid "Reset Changes"
-msgstr "Réinitialiser les modifications"
-
-#. module: onlyoffice_odoo_documents
 #. odoo-python
+#: code:addons/onlyoffice_odoo_documents/models/documents.py:0
 #: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__internal_users__reviewer
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__link_access__reviewer
 #: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access_user__role__reviewer
-#, python-format
 msgid "Reviewer"
 msgstr "Réviseur"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
-#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/advanced_share.xml:0
-#, python-format
-msgid "Save"
-msgstr "Enregistrer"
-
-#. module: onlyoffice_odoo_documents
-#. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/documents_view/convert_dialog/convert_dialog.xml:0
-#, python-format
 msgid "Save to Documents"
 msgstr "Enregistrer dans Documents"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
-#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/advanced_share.xml:0
-#, python-format
-msgid "Shared Document"
-msgstr "Document partagé"
-
-#. module: onlyoffice_odoo_documents
-#. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/onlyoffice_create_template/create_dialog.xml:0
-#, python-format
 msgid "Spreadsheet"
 msgstr "Feuille de calcul"
 
@@ -711,28 +579,24 @@ msgstr "Source de la feuille de calcul"
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/models/documents_inspector_onlyoffice.js:0
-#, python-format
 msgid "Spreadsheet converted to XLSX for editing in ONLYOFFICE"
 msgstr "Feuille de calcul convertie en XLSX pour être modifiée dans ONLYOFFICE"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/spreadsheet_docbuilder.py:0
-#, python-format
 msgid "Spreadsheet has no data or invalid structure"
 msgstr "La feuille de calcul ne contient aucune donnée ou a une structure non valide"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/models/documents_inspector_onlyoffice.js:0
-#, python-format
 msgid "Spreadsheet successfully converted to XLSX with formulas!"
 msgstr "Feuille de calcul convertie avec succès en XLSX avec formules !"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/models/documents_inspector_onlyoffice.js:0
-#, python-format
 msgid ""
 "The 30-day test period is over, you can no longer connect to demo ONLYOFFICE"
 " Docs server"
@@ -741,21 +605,18 @@ msgstr "La période de test de 30 jours est terminée, vous ne pouvez plus vous 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/controllers.py:0
-#, python-format
 msgid "This document is locked by another user"
 msgstr "Ce document est verrouillé par un autre utilisateur"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/onlyoffice_insert.js:0
-#, python-format
 msgid "This insert type is not supported for ONLYOFFICE spreadsheets"
 msgstr "Ce type d'insertion n'est pas pris en charge pour les feuilles de calcul ONLYOFFICE"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/onlyoffice_create_template/create_dialog.xml:0
-#, python-format
 msgid "Title"
 msgstr "Titre"
 
@@ -768,21 +629,18 @@ msgstr "Défini sur true une fois que nous avons recherché les métadonnées OD
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/spreadsheet_docbuilder.py:0
-#, python-format
 msgid "Unknown error"
 msgstr "Erreur inconnue"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/controllers.py:0
-#, python-format
 msgid "Unsupported target format"
 msgstr "Format cible non pris en charge"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-javascript
 #: code:addons/onlyoffice_odoo_documents/static/src/spreadsheet_selector/folder_selection_dialog.js:0
-#, python-format
 msgid "Untitled spreadsheet"
 msgstr "Feuille de calcul sans titre"
 
@@ -792,41 +650,29 @@ msgid "User"
 msgstr "Utilisateur"
 
 #. module: onlyoffice_odoo_documents
-#. odoo-javascript
-#: code:addons/onlyoffice_odoo_documents/static/src/documents_view/share/advanced_share.xml:0
-#, python-format
-msgid "User Access"
-msgstr "Accès utilisateur"
-
-#. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/controllers.py:0
-#, python-format
 msgid "User has no read access rights to open this document"
 msgstr "L'utilisateur n'a pas les droits de lecture nécessaires pour ouvrir ce document"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
+#: code:addons/onlyoffice_odoo_documents/models/documents.py:0
 #: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
-#: code:addons/onlyoffice_odoo_documents/models/onlyoffice_odoo_documents.py:0
-#: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__internal_users__viewer
-#: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__link_access__viewer
-#: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access_user__role__viewer
-#, python-format
+#: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__internal_users__view
+#: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access__link_access__view
+#: model:ir.model.fields.selection,name:onlyoffice_odoo_documents.selection__onlyoffice_odoo_documents_access_user__role__view
 msgid "Viewer"
 msgstr "Lecteur"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/controllers.py:0
-#: code:addons/onlyoffice_odoo_documents/controllers/controllers.py:0
-#, python-format
 msgid "You do not have access to this document"
 msgstr "Vous n'avez pas accès à ce document"
 
 #. module: onlyoffice_odoo_documents
 #. odoo-python
 #: code:addons/onlyoffice_odoo_documents/controllers/controllers.py:0
-#, python-format
 msgid "You do not have permission to create documents in this workspace"
 msgstr "Vous n'avez pas l'autorisation de créer des documents dans cet espace de travail"

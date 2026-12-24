@@ -60,15 +60,20 @@
                 <field name="doc_server_demo" />
               </div>
               <div class="o_setting_right_pane">
-                <label class="o_form_label" for="doc_server_demo">
+                <label class="o_form_label me-2" for="doc_server_demo">
                   <span searchabletext="Connect to demo ONLYOFFICE Docs server">
                     Connect to demo ONLYOFFICE Docs server
                   </span>
                 </label>
-                <a
-                  title="ONLYOFFICE Templates requires a properly licensed Document Server connected with Odoo. Contact sales at sales@onlyoffice.com to acquire the proper license."
-                  class="o_doc_link"
-                />
+                <div class="o_widget o_widget_documentation_link d-inline">
+                  <a
+                    title="ONLYOFFICE Templates requires a properly licensed Document Server connected with Odoo. Contact sales at sales@onlyoffice.com to acquire the proper license."
+                    class="o_doc_link"
+                  >
+                    <i class="fa fa-question-circle" />
+                    <span />
+                  </a>
+                </div>
                 <div class="mt16">
                   <div class="text-muted">
                     <span

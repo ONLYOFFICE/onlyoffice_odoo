@@ -173,7 +173,11 @@ class IrActionsReport(models.Model):
         if not has_duplicated_ids and report_sudo.attachment and not self._context.get("report_pdf_no_attachment"):
             attachment_vals_list = self._prepare_pdf_report_attachment_vals_list(report_sudo, collected_streams)
             if attachment_vals_list:
-                attachment_names = ", ".join(x["name"] for x in attachment_vals_list)
+                for vals in attachment_vals_list:
+                    if "name" in vals and isinstance(vals["name"], set | list | tuple):
+                        vals["name"] = ", ".join(str(n) for n in vals["name"]) if vals["name"] else ""
+
+                attachment_names = ", ".join(str(x["name"]) for x in attachment_vals_list)
                 try:
                     self.env["ir.attachment"].create(attachment_vals_list)
                 except AccessError:
@@ -185,6 +189,9 @@ class IrActionsReport(models.Model):
                 else:
                     _logger.info("The PDF documents %r are now saved in the database", attachment_names)
 
+        def custom_handle_merge_pdfs_error(error, error_stream):
+            error_record_ids.append(stream_to_ids[error_stream])
+
         stream_to_ids = {v["stream"]: k for k, v in collected_streams.items() if v["stream"]}
         # Merge all streams together for a single record.
         streams_to_merge = list(stream_to_ids.keys())
@@ -193,9 +200,7 @@ class IrActionsReport(models.Model):
         if len(streams_to_merge) == 1:
             pdf_content = streams_to_merge[0].getvalue()
         else:
-            with self.with_context(
-                custom_error_handler=lambda error_stream: error_record_ids.append(stream_to_ids[error_stream])
-            )._merge_pdfs(streams_to_merge) as pdf_merged_stream:
+            with self._merge_pdfs(streams_to_merge, custom_handle_merge_pdfs_error) as pdf_merged_stream:
                 pdf_content = pdf_merged_stream.getvalue()
 
         if error_record_ids:

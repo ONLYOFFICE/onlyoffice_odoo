@@ -19,7 +19,7 @@ from odoo.addons.onlyoffice_odoo_templates.controllers.controllers import FORM_P
 from odoo.addons.onlyoffice_odoo_templates.utils import config_utils as templates_config_utils
 
 # Form keys of the template: plain fields of each type handled by get_fields (html is skipped), then related fields.
-KEYS = ["name", "email", "is_company", "type", "color", "partner_latitude", "date", "comment"]
+KEYS = ["name", "email", "is_company", "type", "color", "partner_latitude", "activity_date_deadline", "comment"]
 KEYS += ["parent_id name", "child_ids name"]
 SAVE_FILE = re.compile(r"^\s*builder\.SaveFile\(.*$", re.M)
 # A SaveFile call whose only string literals are the format, the file name and the optional print parameters.
@@ -72,10 +72,11 @@ class TestFillTemplateScript(HttpCase):
             email="jane@e2e.test",
             color=4,
             partner_latitude=1.5,
-            date=datetime.date(2026, 1, 31),
             comment="<p>skipped</p>",
             parent_id=self.company.id,
         )
+        # res.partner has no plain date field in 18.0 (date was removed); this one comes from the next activity.
+        partner.activity_schedule("mail.mail_activity_data_todo", date_deadline=datetime.date(2026, 1, 31))
 
         partner_fields, company_fields = self._fields(self._script(partner | self.company))
 
@@ -88,7 +89,7 @@ class TestFillTemplateScript(HttpCase):
                 "type": "Contact",
                 "color": "4",
                 "partner_latitude": "1.5000000",
-                "date": "01/31/2026",
+                "activity_date_deadline": "01/31/2026",
                 "parent_id": {"name": "Parent Co"},
             },
         )
