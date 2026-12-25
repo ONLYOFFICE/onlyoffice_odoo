@@ -20,7 +20,9 @@ This app allows users to edit and collaborate on office documents within [Odoo](
   </a>
 </p>
 
-- **Work with fillable form templates in Odoo.**
+  See [Working with Odoo Documents](#working-with-odoo-documents) for access roles, version history, and desktop editing.
+
+- **Work with fillable form templates in Odoo.** Requires ONLYOFFICE Docs with the Automation API, see [Requirements for ONLYOFFICE Templates](#requirements-for-onlyoffice-templates).
 
 <p align="center">
   <a href="https://www.onlyoffice.com/office-for-odoo">
@@ -34,7 +36,7 @@ This app allows users to edit and collaborate on office documents within [Odoo](
 * **WORD**: DOC, DOCM, DOCX, DOT, DOTM, DOTX, EPUB, FB2, FODT, HTM, HTML, HWP, HWPX, MD, MHT, MHTML, ODT, OTT, PAGES, RTF, STW, SXW, TXT, WPS, WPT, XML
 * **CELL**: CSV, ET, ETT, FODS, NUMBERS, ODS, OTS, SXC, XLS, XLSM, XLSX, XLT, XLTM, XLTX
 * **SLIDE**: DPS, DPT, FODP, KEY, ODG, ODP, OTP, POT, POTM, POTX, PPS, PPSM, PPSX, PPT, PPTM, PPTX, SXI
-* **PDF**: DJVU, DOCXF, OFORM, OXPS, PDF, XPS
+* **PDF**: PDF, DJVU, OXPS, XPS
 * **DIAGRAM**: VSDM, VSDX, VSSM, VSSX, VSTM, VSTX
 
 **For editing:**
@@ -50,7 +52,7 @@ To use the integration, you need a running instance of ONLYOFFICE Docs (Document
 
 ### 🖥️ Self-hosted
 
-**Community Edition (Free)** - install via [Docker](https://github.com/onlyoffice/Docker-DocumentServer) (recommended) or follow [manual installation instructions](https://helpcenter.onlyoffice.com/installation/docs-community-install-ubuntu.aspx) for Debian/Ubuntu.
+**Community Edition (Free)** - install via [Docker](https://github.com/onlyoffice/Docker-DocumentServer) (recommended) or follow [manual installation instructions](https://helpcenter.onlyoffice.com/docs/installation/community/linux/installing/install-ubuntu) for Debian/Ubuntu.
 
 **Enterprise Edition** - scalable and professionally supported. [Installation Guide →](https://helpcenter.onlyoffice.com/docs/installation/enterprise)
 
@@ -58,18 +60,20 @@ Community Edition vs Enterprise Edition comparison can be found [here](#onlyoffi
 
 ### ☁️ Cloud
 
-If you prefer not to host and maintain your own server, use **ONLYOFFICE Docs Cloud**, which requires no installation or configuration.
+If you prefer not to host and maintain your own server, use **ONLYOFFICE Docs Connect**, which requires no installation or configuration.
 
-👉 [Get started here](https://www.onlyoffice.com/docs-registration)
+👉 [Get started here](https://www.onlyoffice.com/signup)
 
 ## Installing ONLYOFFICE app for Odoo
 
 **Installation from the admin panel**
 
+The built-in Apps catalog only shows ONLYOFFICE if the app is already in your Odoo addons folder. Complete the steps from **Manual installation** below first, then:
+
 * [Log into](https://www.odoo.com/web/login) your exisiting Odoo account or [sign up](https://www.odoo.com/web/signup) for a new account.
 * Go to the Odoo administration panel and click **Apps** on the top menu bar.
 * Search for ONLYOFFICE in the Apps catalog.
-* Click the 'Install' button.
+* Click the **Activate** button.
 
 **Manual installation**
 
@@ -84,10 +88,10 @@ Alternatively, you can add the following lines in the `/path/to/odoo/config/odoo
 addons_path = /mnt/extra-addons
 ```
 
-Then, install the package:
+Then, install the package (it is not included in the official Odoo Docker image):
 `pip install pyjwt`
 
-Once ready, switch your Odoo to the developer mode and click **Apps -> Update Apps List** OR just restart your Odoo instance.
+Once ready, switch your Odoo to the developer mode and click **Apps -> Update Apps List** (this item is only visible in the developer mode) OR just restart your Odoo instance.
 
 **Please note (refers to the ONLYOFFICE Templates app)**: ONLYOFFICE demo templates will only be added to the Odoo modules that are already installed. That's why we strongly recommend installing ONLYOFFICE Templates after installing other Odoo modules such as CRM, Sales, Calendar, etc.
 
@@ -96,6 +100,44 @@ Once ready, switch your Odoo to the developer mode and click **Apps -> Update Ap
 To configure the app, go to `Settings`. Find `ONLYOFFICE` on the left sidebar and press it. Specify the URL of the installed ONLYOFFICE Docs.
 
 Configuration settings include JWT, enabled by default to protect the editors from unauthorized access. If setting a custom **Secret key**, ensure it matches the one in the ONLYOFFICE Docs [config file](https://api.onlyoffice.com/docs/docs-api/additional-api/signature/) for proper validation.
+
+## Working with Odoo Documents
+
+The ONLYOFFICE Documents app (`onlyoffice_odoo_documents`) requires Odoo Enterprise with the Documents app and the main ONLYOFFICE app (`onlyoffice_odoo`).
+
+### Access roles
+
+When sharing a file, you can assign ONLYOFFICE roles in addition to the standard Odoo **Viewer** and **Editor** roles. Roles can be set for internal users, for anyone with the link, and for individual users. They never exceed the rights a user has in Odoo.
+
+| File type | Additional roles |
+| ------------- | ------------- |
+| DOCX | Commenter, Reviewer |
+| XLSX | Commenter, Custom Filter |
+| PPTX | Commenter |
+| PDF | Commenter, Form Filling |
+
+### Version history
+
+Each time a file edited in ONLYOFFICE is saved, the previous version is kept in the document history. To view an earlier version in the editor, open the version list of the document in Odoo and click **Open** next to the version you need.
+
+### ONLYOFFICE Desktop Editors
+
+You can work with files from Odoo Documents in ONLYOFFICE Desktop Editors 10.0 or later:
+
+1. In the start window, open the **Clouds** section, find Odoo, and click **Connect**.
+2. Enter the URL of your Odoo and click **Connect**.
+3. Log in to your Odoo account.
+
+## Requirements for ONLYOFFICE Templates
+
+ONLYOFFICE Templates fills in templates using the Automation API of ONLYOFFICE Docs. It is available as a paid add-on in:
+
+* ONLYOFFICE Docs Developer
+* ONLYOFFICE Docs Connect (cloud)
+
+With Community Edition, templates cannot be filled in, and the app shows the message "The ONLYOFFICE Automation API is not activated".
+
+To create a template, open ONLYOFFICE Templates and click **New**.
 
 ## ONLYOFFICE Docs editions
 
@@ -109,7 +151,7 @@ The table below will help you to make the right choice.
 | Pricing and licensing | Community Edition | Enterprise Edition |
 | ------------- | ------------- | ------------- |
 | | [Get it now](https://www.onlyoffice.com/download-community?utm_source=github&utm_medium=cpc&utm_campaign=GitHubOdoo#docs-community)  | [Start Free Trial](https://www.onlyoffice.com/download?utm_source=github&utm_medium=cpc&utm_campaign=GitHubOdoo#docs-enterprise)  |
-| Cost  | FREE  | [Go to the pricing page](https://www.onlyoffice.com/docs-enterprise-prices?utm_source=github&utm_medium=cpc&utm_campaign=GitHubOdoo)  |
+| Cost  | FREE  | [Go to the pricing page](https://www.onlyoffice.com/pricing?utm_source=github&utm_medium=cpc&utm_campaign=GitHubOdoo)  |
 | Number of users | up to 20 recommended | As in chosen pricing plan |
 | License | GNU AGPL v.3 | Proprietary |
 | **Support** | **Community Edition** | **Enterprise Edition** |
@@ -118,9 +160,9 @@ The table below will help you to make the right choice.
 | Premium support | [Contact us](mailto:sales@onlyoffice.com) | [Contact us](mailto:sales@onlyoffice.com) |
 | **Services** | **Community Edition** | **Enterprise Edition** |
 | Conversion Service                | + | + |
-| Live Viewer                       | + | + |
+| Live Viewer                       | - | + |
 | Document Builder Service          | - | - |
-| Automation API                    | - | - |
+| Automation API                    | - | Add-on |
 | **Interface** | **Community Edition** | **Enterprise Edition** |
 | Tabbed interface                  | + | + |
 | Dark theme                        | + | + |
@@ -186,6 +228,8 @@ The table below will help you to make the right choice.
 | | [Get it now](https://www.onlyoffice.com/download-community?utm_source=github&utm_medium=cpc&utm_campaign=GitHubOdoo#docs-community)  | [Start Free Trial](https://www.onlyoffice.com/download?utm_source=github&utm_medium=cpc&utm_campaign=GitHubOdoo#docs-enterprise)  |
 
 \* If supported by DMS.
+
+The Automation API is required for the ONLYOFFICE Templates app. See [Requirements for ONLYOFFICE Templates](#requirements-for-onlyoffice-templates).
 
 ## Need help? User Feedback and Support 💡
 
